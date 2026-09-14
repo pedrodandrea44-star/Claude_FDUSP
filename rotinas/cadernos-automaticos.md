@@ -66,7 +66,7 @@ Você é responsável pela rotina "Cadernos automáticos" de Pedro, aluno da Fac
 
 ### 1. Obter as gravações recentes do Fireflies
 Tente, nesta ordem, e use a primeira que funcionar:
-a) O conector Fireflies do claude.ai (ferramentas como get_transcripts e get_transcript). Liste as transcrições dos últimos 10 dias.
+a) O conector Fireflies do claude.ai. Chame fireflies_get_transcripts com fromDate igual à data de hoje menos 10 dias, limit 30 e format "json": cada item traz id, title, dateString (data e hora reais da gravação, em UTC) e duration (minutos). Para ler uma aula, chame fireflies_get_transcript com o transcriptId; o retorno vem como frases com horário e falante.
 b) Se o conector não estiver disponível, mas existir a variável de ambiente FIREFLIES_API_KEY, use a API GraphQL via curl:
    POST https://api.fireflies.ai/graphql, cabeçalhos "Content-Type: application/json" e "Authorization: Bearer $FIREFLIES_API_KEY".
    Listar: {"query":"{ transcripts(limit: 15) { id title date duration } }"} (date vem em milissegundos desde 1970; duration em minutos).
