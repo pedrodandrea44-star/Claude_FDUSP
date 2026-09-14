@@ -59,3 +59,10 @@ workflow de resgate.
 
 Os dados dos usuários ficam no Firestore e **não** são afetados por deploys
 do Hosting.
+
+## Outras rotinas
+
+- [`rotinas/cadernos-automaticos.md`](rotinas/cadernos-automaticos.md): rotina
+  na nuvem (claude.ai, seção Rotinas) que transforma as gravações de aula do
+  Fireflies em cadernos no Notion. O arquivo traz o passo a passo de
+  configuração e o prompt completo da rotina.
