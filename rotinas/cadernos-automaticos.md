@@ -8,10 +8,13 @@ depende de nenhum computador ligado.
 
 ## Como o fluxo funciona
 
-1. Pedro grava a aula com o Fireflies. O Fireflies transcreve e manda um e-mail
-   "Your meeting recap - <Disciplina> - Aula N - dd/mm/aa".
-2. A rotina lista as transcrições recentes no Fireflies, identifica a
-   disciplina e a data de cada uma e confere no Notion se o caderno já existe.
+1. Pedro grava a aula com o Fireflies, que transcreve sozinho.
+2. A rotina entra no Fireflies pelo conector, lista as transcrições dos
+   últimos dias, identifica a disciplina e a data de cada uma e confere no
+   Notion se o caderno já existe. O e-mail de "meeting recap" que o Fireflies
+   manda não faz parte do fluxo; ele só serve, como último recurso, para a
+   rotina informar quais aulas ficaram sem caderno caso o Fireflies esteja
+   inacessível.
 3. Para cada aula sem caderno, ela lê a transcrição inteira, aplica a página
    "Prompt - Caderno - <disciplina>" que fica no Notion e cria a subpágina
    "Aula N - dd/mm/aa" na página da disciplina.
