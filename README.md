@@ -19,6 +19,25 @@ entregas, e um guia das salas do prédio.
     ao reconectar.
   - **Hospedagem:** Firebase Hosting, servindo a pasta `public/`.
 
+## Contas a Pagar (`/contas/`)
+
+Segundo app hospedado no mesmo site: **https://fdusp-483f8.web.app/contas/**
+
+Organiza o pagamento de contas por mês: categorias em abas (cada uma com sua
+cor), subcategorias, dia de vencimento, valor, marcação de pago e link de
+acesso de cada conta. Contas e subcategorias podem ter primeiro e último mês
+(para empréstimos, por exemplo).
+
+- **Um único arquivo:** [`public/contas/index.html`](public/contas/index.html).
+- **Login:** o mesmo login com Google do app da graduação.
+- **Dados:** campo `contasPagar` do documento `usuarios/{uid}` no Firestore,
+  o mesmo documento do app da graduação. Os dois apps gravam com `merge`, então
+  um não apaga os campos do outro. Dentro de `contasPagar` há quatro mapas:
+  `categorias`, `subcategorias`, `contas` e `pagamentos` (um registro por
+  conta e por mês, com a chave `<id da conta>_<aaaa-mm>`).
+- **Cópia de segurança:** os botões "Exportar dados" e "Importar dados", no
+  rodapé da página, salvam e leem um arquivo `.json` com esses quatro mapas.
+
 ## Como publicar uma alteração
 
 **Automático:** todo push nos branches `main` ou `claude/**` dispara o

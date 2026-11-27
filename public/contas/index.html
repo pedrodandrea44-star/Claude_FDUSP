@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#FFFFFF">
+<title>Contas a Pagar</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563EB'/%3E%3Cpath d='M20 14h24v36l-6-4-6 4-6-4-6 4z' fill='%23fff'/%3E%3Cpath d='M26 24h12M26 32h12' stroke='%232563EB' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: cabeçalho com o mês e sua navegação, faixa de resumo, e uma coluna única de categorias.
+   Cada categoria é um bloco; subcategorias aparecem como faixas dentro dele; cada conta é uma linha. */
+/* Tema único e claro, a pedido: fundo branco e uma cor por categoria (--cat), usada no título de cada bloco. */
+:root {
+  --paper: #FFFFFF;
+  --card: #FFFFFF;
+  --ink: #1B2130;
+  --muted: #5F6776;
+  --line: #DFE3EA;
+  --line-soft: #ECEFF3;
+  --acao: #2563EB;
+  --acao-texto: #FFFFFF;
+  --ok: #1F7A4D;
+  --warn: #8F5B00;
+  --danger: #C0392B;
+  --cat: #475569;
+  --fonte: 'Montserrat', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--fonte);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  padding-block: 1.5rem 3rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+h1, h2, h3, p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--acao); outline-offset: 2px; }
+
+/* Cabeçalho */
+.topo { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1rem; }
+.eyebrow { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+h1 { font-size: 1.75rem; font-weight: 700; line-height: 1.15; text-wrap: balance; }
+.mes-nav { display: flex; align-items: center; gap: 0.375rem; }
+
+/* Botões */
+.btn, .btn-sec, .btn-min, .seta {
+  border-radius: 8px; border: 1px solid transparent; cursor: pointer;
+  font-weight: 600; font-size: 0.8125rem; line-height: 1.2;
+}
+.btn { background: var(--acao); color: var(--acao-texto); padding: 0.55rem 0.9rem; }
+.btn-sec { background: var(--card); border-color: var(--line); padding: 0.55rem 0.9rem; }
+.btn-sec:hover, .seta:hover { border-color: var(--muted); }
+.btn-min { background: transparent; color: var(--acao); padding: 0.3rem 0.45rem; border-radius: 6px; white-space: nowrap; }
+.btn-min:hover { background: color-mix(in srgb, var(--acao) 10%, transparent); }
+.btn-min.perigo { color: var(--danger); }
+.btn-icone { display: inline-flex; align-items: center; justify-content: center; padding: 0.4rem; line-height: 0; }
+.btn-min.perigo:hover { background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.seta { background: var(--card); border-color: var(--line); width: 2.25rem; height: 2.25rem; font-size: 1.1rem; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+/* Resumo */
+.resumo { background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.resumo-grade { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.resumo-item { padding: 0.875rem 1rem; border-left: 1px solid var(--line-soft); min-width: 0; }
+.resumo-item:first-child { border-left: 0; }
+.resumo-rotulo { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.resumo-valor { font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.resumo-sub { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.resumo-item.alerta .resumo-valor { color: var(--danger); }
+.resumo-item.feito .resumo-valor { color: var(--ok); }
+.progresso { height: 4px; background: var(--line-soft); border-radius: 0 0 10px 10px; overflow: hidden; }
+.progresso > div { height: 100%; background: var(--ok); width: 0; transition: width 0.3s ease; }
+
+/* Barra de controles */
+/* Abas: uma por categoria, lado a lado. A aba escolhida se une ao bloco logo abaixo. */
+.painel { display: flex; flex-direction: column; min-width: 0; }
+.abas {
+  display: flex; align-items: flex-end; gap: 0.25rem;
+  overflow-x: auto; scrollbar-width: none;
+  padding-bottom: 1px; margin-bottom: -1px; position: relative; z-index: 1;
+}
+.abas::-webkit-scrollbar { display: none; }
+.aba {
+  --cat-forte: color-mix(in srgb, var(--cat) 78%, #000);
+  flex: none; display: inline-flex; align-items: center; gap: 0.45rem; white-space: nowrap; cursor: pointer;
+  font-weight: 600; font-size: 0.875rem; color: var(--muted);
+  background: transparent; border: 1px solid transparent; border-bottom: 0;
+  border-radius: 9px 9px 0 0; padding: 0.6rem 0.9rem;
+}
+.aba:focus-visible { outline-offset: -3px; }
+.aba:hover { background: color-mix(in srgb, var(--cat) 7%, var(--card)); color: var(--ink); }
+.aba[aria-selected="true"] {
+  background: color-mix(in srgb, var(--cat) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--cat) 30%, var(--line));
+  color: var(--cat-forte); font-weight: 700; margin-bottom: -1px;
+}
+.aba-ponto { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--cat); }
+.aba-num {
+  font-size: 0.72rem; font-weight: 700; min-width: 1.35rem; text-align: center;
+  padding: 0.05rem 0.35rem; border-radius: 999px; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--cat) 16%, var(--card)); color: var(--cat-forte);
+}
+.aba[aria-selected="true"] .aba-num { background: var(--card); }
+.aba .aba-num.alerta { background: color-mix(in srgb, var(--danger) 14%, var(--card)); color: var(--danger); }
+.aba-nova { flex: none; margin: 0 0 0.35rem 0.5rem; }
+.painel.com-abas #lista > .cat:first-child { border-top-left-radius: 0; }
+
+.aviso { font-size: 0.8125rem; color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); border-radius: 8px; padding: 0.6rem 0.8rem; }
+
+/* Categorias */
+#lista { display: flex; flex-direction: column; gap: 1.25rem; }
+.cat {
+  --cat-forte: color-mix(in srgb, var(--cat) 78%, #000);
+  background: var(--card); border: 1px solid color-mix(in srgb, var(--cat) 30%, var(--line));
+  border-radius: 10px; overflow: hidden;
+}
+.cat-topo {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.375rem 1rem;
+  padding: 0.875rem 1rem; background: color-mix(in srgb, var(--cat) 14%, var(--card));
+}
+.cat-topo h2 { font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; color: var(--cat-forte); }
+.cat-topo .meta { color: color-mix(in srgb, var(--cat) 35%, var(--ink)); }
+.cat-topo .btn-min, .sub-topo .btn-min { color: var(--cat-forte); }
+.cat-topo .btn-min:hover, .sub-topo .btn-min:hover { background: color-mix(in srgb, var(--cat) 18%, transparent); }
+.meta { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.acoes { display: flex; flex-wrap: wrap; gap: 0.125rem; margin-left: -0.45rem; }
+.sub-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 1rem; background: color-mix(in srgb, var(--cat) 5%, var(--card)); border-top: 1px solid color-mix(in srgb, var(--cat) 20%, var(--line)); }
+.sub-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; min-width: 0; }
+.sub-topo h3 { font-size: 0.875rem; font-weight: 700; overflow-wrap: anywhere; }
+.vazio { padding: 0.75rem 1rem; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line-soft); }
+
+/* Linha de conta */
+.linha {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 12.5rem 8.25rem 9.5rem;
+  align-items: center; gap: 0.375rem 0.875rem;
+  padding: 0.6rem 1rem; border-top: 1px solid var(--line-soft);
+}
+.pago { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--ok); cursor: pointer; }
+.l-nome { min-width: 0; display: flex; flex-direction: column; }
+.nome { font-weight: 600; overflow-wrap: anywhere; }
+.caminho { font-size: 0.75rem; color: var(--muted); overflow-wrap: anywhere; }
+.detalhe { font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fora { border-top: 1px solid var(--line-soft); padding: 0.65rem 1rem 0.75rem; display: flex; flex-direction: column; gap: 0.2rem; }
+.fora-titulo { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.fora-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem 0.6rem; font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.fora-item strong { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
+.atalho { align-self: flex-start; margin-left: -0.45rem; padding: 0.15rem 0.45rem; font-size: 0.75rem; }
+.caminho::before { content: ""; display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--cat); margin-right: 0.4rem; }
+.linha.paga .nome { color: var(--muted); font-weight: 500; }
+.pill {
+  display: inline-block; font-size: 0.75rem; font-weight: 600; line-height: 1.3;
+  padding: 0.2rem 0.6rem; border-radius: 999px; font-variant-numeric: tabular-nums;
+  color: var(--muted); background: var(--line-soft); border: 1px solid transparent;
+}
+.pill.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
+.pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.pill.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 13%, transparent); }
+button.pill.sem { background: transparent; border: 1px dashed var(--line); color: var(--acao); cursor: pointer; }
+button.pill.sem:hover { border-color: var(--acao); }
+.valor-caixa { display: flex; align-items: center; gap: 0.25rem; border: 1px solid var(--line); border-radius: 7px; padding: 0 0.5rem; background: var(--card); }
+.valor-caixa:focus-within { outline: 2px solid var(--acao); outline-offset: 1px; }
+.valor-caixa span { font-size: 0.75rem; color: var(--muted); font-weight: 600; }
+.valor { width: 100%; min-width: 0; border: 0; background: transparent; outline: none; padding: 0.35rem 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.valor::placeholder { color: var(--muted); font-weight: 400; }
+.l-acoes { display: flex; align-items: center; justify-content: space-between; gap: 0.25rem; }
+a.btn-min { text-decoration: none; display: inline-block; font-weight: 600; font-size: 0.8125rem; }
+
+.estado { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 2rem 1.25rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+.estado h2 { font-size: 1.05rem; }
+.estado p { color: var(--muted); max-width: 60ch; }
+.nota { font-size: 0.8125rem; color: var(--muted); max-width: 70ch; }
+.rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line-soft); padding-top: 0.75rem; }
+.rodape-email { overflow-wrap: anywhere; min-width: 0; margin-right: auto; }
+.estado-botoes { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.estado .erro-login { color: var(--danger); }
+.dlg-texto { font-size: 0.875rem; color: var(--muted); }
+
+/* Diálogo */
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); padding: 0; width: min(30rem, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+#dlg-form { display: flex; flex-direction: column; gap: 1rem; padding: 1.25rem; }
+#dlg-titulo { font-size: 1.125rem; font-weight: 700; }
+#dlg-campos { display: flex; flex-direction: column; gap: 0.875rem; }
+.campo { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.dupla > .campo { flex: 1 1 11rem; }
+.campo label { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
+.campo input, .campo select { border: 1px solid var(--line); border-radius: 7px; background: var(--paper); padding: 0.5rem 0.6rem; width: 100%; min-width: 0; }
+.campo small { font-size: 0.72rem; color: var(--muted); }
+.dupla { display: flex; flex-wrap: wrap; gap: 0.875rem; }
+.cores { display: flex; flex-wrap: wrap; gap: 0.6rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.cores legend { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0; margin-bottom: 0.45rem; }
+.cores input {
+  appearance: none; -webkit-appearance: none; margin: 0; padding: 0; cursor: pointer;
+  width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--cat);
+  border: 3px solid var(--card); box-shadow: 0 0 0 1px var(--line);
+}
+.cores input:checked { box-shadow: 0 0 0 2px var(--ink); }
+.dlg-msg { font-size: 0.8125rem; color: var(--danger); }
+.dlg-rodape { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.dlg-rodape > div { display: flex; gap: 0.5rem; margin-left: auto; }
+
+#toast {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  background: var(--ink); color: var(--paper); font-size: 0.8125rem; font-weight: 500;
+  padding: 0.6rem 0.9rem; border-radius: 8px; max-width: calc(100vw - 32px); z-index: 20;
+}
+
+@media (max-width: 760px) {
+  h1 { font-size: 1.45rem; }
+  .resumo-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resumo-item:nth-child(3) { border-left: 0; }
+  .resumo-item:nth-child(n+3) { border-top: 1px solid var(--line-soft); }
+  .painel.com-abas #lista > .cat:first-child { border-top-right-radius: 0; }
+  .linha {
+    grid-template-columns: auto minmax(0, 1fr) 7.5rem;
+    grid-template-areas: "chk nome valor" ". sit sit" ". acoes acoes";
+  }
+  .pago { grid-area: chk; }
+  .l-nome { grid-area: nome; }
+  .l-sit { grid-area: sit; }
+  .l-valor { grid-area: valor; }
+  .l-acoes { grid-area: acoes; justify-content: flex-start; gap: 0.75rem; margin-left: -0.45rem; }
+}
+@media (prefers-reduced-motion: reduce) { .progresso > div { transition: none; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topo">
+    <div>
+      <p class="eyebrow">Contas a pagar</p>
+      <h1 id="mes-titulo">&nbsp;</h1>
+    </div>
+    <div class="mes-nav">
+      <button class="btn-sec" id="mes-hoje" type="button">Mês atual</button>
+      <button class="seta" id="mes-ant" type="button" aria-label="Mês anterior">‹</button>
+      <button class="seta" id="mes-prox" type="button" aria-label="Próximo mês">›</button>
+    </div>
+  </header>
+
+  <section class="resumo" aria-label="Resumo do mês">
+    <div class="resumo-grade" id="resumo"></div>
+    <div class="progresso" aria-hidden="true"><div id="progresso"></div></div>
+  </section>
+
+  <p class="aviso" id="aviso" hidden></p>
+  <main class="painel" id="painel">
+    <div class="abas" id="abas" role="tablist" aria-label="Categorias" hidden></div>
+    <div id="lista" role="tabpanel"></div>
+  </main>
+  <p class="nota">O valor digitado na linha vale só para o mês exibido. O dia do vencimento, o valor previsto e o link ficam no cadastro da conta, que abre pelo ícone de lápis. Lá também se define o último mês de uma conta que tem fim, como um empréstimo.</p>
+  <footer class="rodape" id="rodape" hidden>
+    <span class="rodape-email" id="usuario-email"></span>
+    <button class="btn-min" id="exportar" type="button">Exportar dados</button>
+    <button class="btn-min" id="importar" type="button">Importar dados</button>
+    <button class="btn-min" id="sair" type="button">Sair</button>
+    <input type="file" id="arquivo-importar" accept="application/json,.json" hidden>
+  </footer>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlg-titulo">
+  <form id="dlg-form" novalidate>
+    <h2 id="dlg-titulo"></h2>
+    <div id="dlg-campos"></div>
+    <p class="dlg-msg" id="dlg-erro" hidden></p>
+    <p class="dlg-msg" id="dlg-aviso" hidden></p>
+    <div class="dlg-rodape">
+      <button class="btn-min perigo" id="dlg-excluir" type="button" hidden>Excluir</button>
+      <div>
+        <button class="btn-sec" id="dlg-cancelar" type="button">Cancelar</button>
+        <button class="btn" id="dlg-salvar" type="submit">Salvar</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<div id="toast" role="status" hidden></div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
+import {
+  getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+  onAuthStateChanged, signOut,
+} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+import {
+  initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  doc, onSnapshot, setDoc, deleteField,
+} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+
+// Mesmo projeto Firebase do app da graduação (fdusp-483f8), com a mesma configuração de cache local,
+// porque as duas páginas dividem o armazenamento do navegador.
+const firebaseConfig = {
+  apiKey: 'AIzaSyB7T81RRQ65kJqTI5rpXoEui0whl9fG3a4',
+  authDomain: 'fdusp-483f8.firebaseapp.com',
+  projectId: 'fdusp-483f8',
+  storageBucket: 'fdusp-483f8.firebasestorage.app',
+  messagingSenderId: '302427235731',
+  appId: '1:302427235731:web:033ef9444514fd688ff466',
+};
+const appFirebase = initializeApp(firebaseConfig);
+const auth = getAuth(appFirebase);
+const fs = initializeFirestore(appFirebase, {
+  localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+});
+
+// Os dados das contas ficam no campo "contasPagar" do documento usuarios/{uid}, o mesmo documento
+// do app da graduação. Os dois gravam com merge, então um não apaga os campos do outro.
+// Dentro do campo há quatro mapas (categorias, subcategorias, contas, pagamentos), cada um com
+// os itens guardados pelo identificador. O adaptador abaixo apresenta esses mapas como coleções.
+const CAMPO = 'contasPagar';
+const COLECOES = ['categorias', 'subcategorias', 'contas', 'pagamentos'];
+function criarBanco(ref, aoFalhar) {
+  let dados = null;                                   // null até a primeira resposta
+  let meta = { fromCache: true, hasPendingWrites: false };
+  const ouvintes = new Set();
+  const fotografia = (col, filtro) => {
+    const mapa = dados && dados[col] && typeof dados[col] === 'object' ? dados[col] : {};
+    const docs = Object.entries(mapa)
+      .filter(([, v]) => v && typeof v === 'object' && (!filtro || v[filtro[0]] === filtro[1]))
+      .map(([id, v]) => ({ id, data: () => v }));
+    return { docs, metadata: meta };
+  };
+  const parar = onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
+    const d = snap.data() || {};
+    dados = d[CAMPO] && typeof d[CAMPO] === 'object' ? d[CAMPO] : {};
+    meta = { fromCache: snap.metadata.fromCache, hasPendingWrites: snap.metadata.hasPendingWrites };
+    for (const o of Array.from(ouvintes)) o.next(fotografia(o.col, o.filtro));
+  }, (e) => {
+    for (const o of Array.from(ouvintes)) if (o.erro) o.erro(e);
+  });
+  // O Firestore aplica a gravação na hora neste aparelho e sincroniza depois; por isso não se espera
+  // a confirmação do servidor (sem internet ela só chega quando a conexão volta).
+  const gravarCampo = (conteudo) => {
+    setDoc(ref, { [CAMPO]: conteudo }, { merge: true }).catch(aoFalhar);
+    return Promise.resolve();
+  };
+  const novoId = () => {
+    const letras = '0123456789abcdefghijklmnopqrstuvwxyz';
+    return Array.from(crypto.getRandomValues(new Uint8Array(20)), (x) => letras[x % 36]).join('');
+  };
+  const refDoc = (col, id) => ({
+    id, path: col + '/' + id,
+    set: (corpo) => gravarCampo({ [col]: { [id]: corpo } }),
+    delete: () => gravarCampo({ [col]: { [id]: deleteField() } }),
+  });
+  const consulta = (col, filtro) => ({
+    path: col,
+    where: (campo, _operador, valor) => consulta(col, [campo, valor]),   // só igualdade é usada
+    get: () => Promise.resolve(fotografia(col, filtro)),
+    doc: (id) => refDoc(col, id || novoId()),
+    onSnapshot(next, erro) {
+      const o = { col, filtro, next, erro };
+      ouvintes.add(o);
+      if (dados) queueMicrotask(() => { if (ouvintes.has(o)) next(fotografia(col, filtro)); });
+      return () => ouvintes.delete(o);
+    },
+  });
+  return {
+    collection: (col) => consulta(col),
+    doc: (caminho) => { const [col, id] = caminho.split('/'); return refDoc(col, id); },
+    tudo: () => dados,
+    mesclar: (conteudo) => gravarCampo(conteudo),
+    encerrar: () => { parar(); ouvintes.clear(); },
+  };
+}
+
+(() => {
+
+  const $ = (id) => document.getElementById(id);
+  const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+  const fmtMes = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
+  const fmtNum = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const doisDig = (n) => String(n).padStart(2, '0');
+
+  // Cores disponíveis para as categorias. O banco guarda só a chave; a cor em si nunca vem dos dados.
+  const PALETA = [
+    ['azul', 'Azul', '#2563EB'], ['roxo', 'Roxo', '#7C3AED'], ['turquesa', 'Turquesa', '#0E8F86'], ['rosa', 'Rosa', '#DB2777'],
+    ['laranja', 'Laranja', '#E2600F'], ['verde', 'Verde', '#2F9E44'], ['ambar', 'Âmbar', '#C28A00'], ['grafite', 'Grafite', '#475569'],
+  ];
+  const HEX = new Map(PALETA.map((p) => [p[0], p[2]]));
+
+  // ---------- datas ----------
+  const hoje = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const mesDe = (d) => d.getFullYear() + '-' + doisDig(d.getMonth() + 1);
+  const isoHoje = () => { const d = hoje(); return mesDe(d) + '-' + doisDig(d.getDate()); };
+  const ddmm = (d) => doisDig(d.getDate()) + '/' + doisDig(d.getMonth() + 1);
+  function mudaMes(mes, delta) {
+    const [a, m] = mes.split('-').map(Number);
+    return mesDe(new Date(a, m - 1 + delta, 1));
+  }
+  // Dia 31 em um mês de 30 dias vence no último dia do mês.
+  function vencimento(mes, dia) {
+    if (!dia) return null;
+    const [a, m] = mes.split('-').map(Number);
+    const ultimo = new Date(a, m, 0).getDate();
+    return new Date(a, m - 1, Math.min(dia, ultimo));
+  }
+  function dataIso(txt) {
+    const p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(txt || ''));
+    return p ? new Date(+p[1], +p[2] - 1, +p[3]) : null;
+  }
+
+  // ---------- período de validade (primeiro e último mês) ----------
+  // Os meses ficam guardados como "aaaa-mm", o que permite comparar como texto.
+  const mesValido = (v) => (typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v) ? v : null);
+  const fmtMesCurto = (mes) => mes.slice(5) + '/' + mes.slice(0, 4);
+  // Lê "mm/aaaa" (ou "aaaa-mm"). Vazio vira null; inválido vira undefined.
+  function parseMes(txt) {
+    const s = String(txt || '').trim();
+    if (!s) return null;
+    let m, a;
+    let p = /^(\d{1,2})\s*[\/.\-]\s*(\d{4})$/.exec(s);
+    if (p) { m = +p[1]; a = +p[2]; }
+    else {
+      p = /^(\d{4})-(\d{1,2})$/.exec(s);
+      if (!p) return undefined;
+      a = +p[1]; m = +p[2];
+    }
+    if (m < 1 || m > 12 || a < 2000 || a > 2100) return undefined;
+    return a + '-' + doisDig(m);
+  }
+  const mesesEntre = (de, ate) => (+ate.slice(0, 4) - +de.slice(0, 4)) * 12 + (+ate.slice(5) - +de.slice(5));
+  const ativa = (item, mes) => (!item.inicio || mes >= item.inicio) && (!item.fim || mes <= item.fim);
+
+  // ---------- valores e links ----------
+  // Aceita "1.234,56", "1234,56", "1234.56" e "1.234". Vazio vira null; inválido vira NaN.
+  function parseValor(txt) {
+    let s = String(txt == null ? '' : txt).replace(/[R$\s]/g, '');
+    if (!s) return null;
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    if (!/^\d+(\.\d+)?$/.test(s)) return NaN;
+    return Math.round(Number(s) * 100) / 100;
+  }
+  // Vazio vira ''; inválido vira null. Só https é aceito.
+  function normLink(txt) {
+    let s = String(txt || '').trim();
+    if (!s) return '';
+    if (/^http:\/\//i.test(s)) s = 'https://' + s.slice(7);
+    else if (!/^https:\/\//i.test(s)) s = 'https://' + s;
+    try {
+      const u = new URL(s);
+      return u.protocol === 'https:' && u.hostname.includes('.') ? u.href : null;
+    } catch (e) { return null; }
+  }
+  const linkSeguro = (txt) => (typeof txt === 'string' && /^https:\/\//i.test(txt) ? txt : '');
+
+  // ---------- DOM ----------
+  function h(tag, attrs, ...filhos) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'text') el.textContent = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else el.setAttribute(k, v);
+    }
+    for (const f of filhos.flat()) {
+      if (f == null || f === false) continue;
+      el.append(f.nodeType ? f : document.createTextNode(String(f)));
+    }
+    return el;
+  }
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.hidden = true; }, 5000);
+  }
+
+  // Botão pequeno de editar: só o desenho de um lápis. O rótulo fica para leitores de tela e para a dica ao passar o mouse.
+  const moldeLapis = document.createElement('template');
+  moldeLapis.innerHTML = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>';
+  function botaoEditar(rotulo, aoClicar) {
+    const b = h('button', { type: 'button', class: 'btn-min btn-icone', 'aria-label': rotulo, title: 'Editar', onclick: aoClicar });
+    b.append(moldeLapis.content.cloneNode(true));
+    return b;
+  }
+
+  // ---------- estado ----------
+  const S = {
+    fase: 'carregando',            // carregando | login | ok | erro
+    email: '', erroLogin: '',
+    lento: false,
+    cats: [], subs: [], contas: [],
+    pags: new Map(), pagsProntos: false,
+    mes: mesDe(new Date()),
+    aba: null,                     // id da categoria aberta, ou TODAS
+    pronto: {}, confirmado: {},
+    renderPendente: false,
+  };
+  const TODAS = 'todas';
+  // A última aba aberta fica lembrada neste navegador.
+  try { S.aba = localStorage.getItem('contas.aba'); } catch (e) { /* sem armazenamento local */ }
+  function lembrarAba(id) {
+    S.aba = id;
+    try { localStorage.setItem('contas.aba', id); } catch (e) { /* sem armazenamento local */ }
+  }
+  let db = null;
+  let pararMes = null;
+  let timerCarga = null;
+
+  const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  const texto = (v, padrao) => (typeof v === 'string' && v.trim() ? v : padrao);
+  const ordenar = (a, b) => (a.ordem - b.ordem) || a.nome.localeCompare(b.nome, 'pt-BR');
+  const leitura = {
+    cats: (id, x) => ({ id, nome: texto(x.nome, 'Sem nome'), ordem: num(x.ordem) || 0, cor: HEX.has(x.cor) ? x.cor : null }),
+    subs: (id, x) => ({ id, nome: texto(x.nome, 'Sem nome'), categoriaId: texto(x.categoriaId, ''), ordem: num(x.ordem) || 0, inicio: mesValido(x.inicio), fim: mesValido(x.fim) }),
+    contas: (id, x) => {
+      const dia = Math.trunc(num(x.dia) || 0);
+      return {
+        id, nome: texto(x.nome, 'Sem nome'),
+        categoriaId: texto(x.categoriaId, ''), subcategoriaId: texto(x.subcategoriaId, ''),
+        dia: dia >= 1 && dia <= 31 ? dia : null,
+        valor: num(x.valor), link: linkSeguro(x.link), ordem: num(x.ordem) || 0,
+        inicio: mesValido(x.inicio), fim: mesValido(x.fim),
+      };
+    },
+  };
+
+  // ---------- gravação ----------
+  // Uma gravação por vez em cada documento.
+  const filas = new Map();
+  function naFila(caminho, fn) {
+    const anterior = filas.get(caminho) || Promise.resolve();
+    const proxima = anterior.catch(() => {}).then(fn);
+    filas.set(caminho, proxima);
+    return proxima;
+  }
+  function falha(e) {
+    const codigo = e && e.code;
+    if (codigo === 'permission-denied' || codigo === 'unauthenticated') toast('Sem permissão para salvar. Saia e entre de novo com a sua conta Google.');
+    else if (codigo === 'resource-exhausted') toast('Não foi possível salvar: o volume de dados passou do limite. Exclua itens antigos e tente de novo.');
+    else toast('Não foi possível salvar agora' + (codigo ? ' (' + codigo + ')' : '') + '. Tente de novo em instantes.');
+  }
+  function gravar(colecao, id, corpo) {
+    const ref = id ? db.doc(colecao + '/' + id) : db.collection(colecao).doc();
+    naFila(ref.path, () => ref.set(corpo)).catch(falha);
+    return ref.id;
+  }
+  function salvarPag(contaId, mudanca) {
+    const mes = S.mes;
+    const atual = S.pags.get(contaId) || {};
+    const corpo = {
+      contaId, mes,
+      pago: atual.pago === true,
+      pagoEm: typeof atual.pagoEm === 'string' ? atual.pagoEm : null,
+      valor: num(atual.valor),
+      ...mudanca,
+    };
+    S.pags.set(contaId, corpo);
+    const ref = db.doc('pagamentos/' + contaId + '_' + mes);
+    naFila(ref.path, () => ref.set(corpo)).catch(falha);
+  }
+  async function excluirConta(id) {
+    const snap = await db.collection('pagamentos').where('contaId', '==', id).get();
+    for (const d of snap.docs) await db.doc('pagamentos/' + d.id).delete();
+    await db.doc('contas/' + id).delete();
+  }
+  async function excluirSub(id) {
+    for (const c of S.contas.filter((c) => c.subcategoriaId === id)) await excluirConta(c.id);
+    await db.doc('subcategorias/' + id).delete();
+  }
+  async function excluirCategoria(id) {
+    for (const c of S.contas.filter((c) => c.categoriaId === id)) await excluirConta(c.id);
+    for (const s of S.subs.filter((s) => s.categoriaId === id)) await db.doc('subcategorias/' + s.id).delete();
+    await db.doc('categorias/' + id).delete();
+  }
+
+  // ---------- regras de exibição ----------
+  const valorDoMes = (conta, pag) => (pag && num(pag.valor) != null ? pag.valor : conta.valor);
+  function situacao(conta, pag) {
+    const v = vencimento(S.mes, conta.dia);
+    if (pag && pag.pago === true) {
+      const quando = dataIso(pag.pagoEm);
+      return { tipo: 'ok', texto: quando ? 'Paga em ' + ddmm(quando) : 'Paga', v };
+    }
+    if (!v) return { tipo: 'sem', texto: 'Definir vencimento', v: null };
+    const dias = Math.round((v - hoje()) / 86400000);
+    const plural = (n) => n + (n === 1 ? ' dia' : ' dias');
+    if (dias < 0) return { tipo: 'danger', texto: 'Venceu ' + ddmm(v) + ' · há ' + plural(-dias), v };
+    if (dias === 0) return { tipo: 'warn', texto: 'Vence hoje', v };
+    if (dias <= 5) return { tipo: 'warn', texto: 'Vence ' + ddmm(v) + ' · em ' + plural(dias), v };
+    return { tipo: 'neutro', texto: 'Vence ' + ddmm(v), v };
+  }
+  function totais(contas) {
+    const t = { n: contas.length, pagas: 0, total: 0, pago: 0, aberto: 0, vencidas: 0, vencido: 0 };
+    for (const c of contas) {
+      const pag = S.pags.get(c.id);
+      const v = valorDoMes(c, pag) || 0;
+      t.total += v;
+      if (pag && pag.pago === true) { t.pagas++; t.pago += v; }
+      else {
+        t.aberto += v;
+        if (situacao(c, pag).tipo === 'danger') { t.vencidas++; t.vencido += v; }
+      }
+    }
+    return t;
+  }
+  function metaGrupo(contas) {
+    if (!contas.length) return 'Nenhuma conta';
+    const t = totais(contas);
+    const partes = [t.pagas + ' de ' + t.n + (t.n === 1 ? ' paga' : ' pagas')];
+    if (t.aberto > 0) partes.push(brl.format(t.aberto) + ' em aberto');
+    return partes.join(' · ');
+  }
+  function caminho(conta) {
+    const cat = S.cats.find((c) => c.id === conta.categoriaId);
+    const sub = S.subs.find((s) => s.id === conta.subcategoriaId);
+    return [cat ? cat.nome : 'Sem categoria', sub && sub.nome].filter(Boolean).join(' › ');
+  }
+  // Uma conta aparece no mês exibido se ela e a subcategoria dela estiverem dentro do período.
+  function contaAtiva(conta) {
+    if (!ativa(conta, S.mes)) return false;
+    const sub = conta.subcategoriaId && S.subs.find((s) => s.id === conta.subcategoriaId);
+    return !sub || ativa(sub, S.mes);
+  }
+  const motivoFora = (item) => (item.fim && S.mes > item.fim ? 'Encerrada em ' + fmtMesCurto(item.fim) : 'Começa em ' + fmtMesCurto(item.inicio));
+  // Com primeiro e último mês definidos, dá para dizer em que parcela a conta está.
+  function detalhePeriodo(conta) {
+    if (conta.inicio && conta.fim) {
+      const total = mesesEntre(conta.inicio, conta.fim) + 1;
+      const atual = mesesEntre(conta.inicio, S.mes) + 1;
+      return 'Parcela ' + atual + ' de ' + total + (atual === total ? ' · última' : '');
+    }
+    if (conta.fim) return S.mes === conta.fim ? 'Último mês' : 'Até ' + fmtMesCurto(conta.fim);
+    return '';
+  }
+  // Categoria sem cor escolhida recebe uma cor pela posição na lista.
+  function chaveCor(cat) {
+    if (cat.cor) return cat.cor;
+    const i = S.cats.slice().sort(ordenar).findIndex((c) => c.id === cat.id);
+    return PALETA[Math.max(i, 0) % PALETA.length][0];
+  }
+  function rotuloCaminho(conta) {
+    const el = h('span', { class: 'caminho', text: caminho(conta) });
+    const cat = S.cats.find((c) => c.id === conta.categoriaId);
+    if (cat) el.style.setProperty('--cat', HEX.get(chaveCor(cat)));
+    return el;
+  }
+
+  // ---------- renderização ----------
+  function linha(conta, comCaminho) {
+    const pag = S.pags.get(conta.id);
+    const sit = situacao(conta, pag);
+    const efetivo = valorDoMes(conta, pag);
+    const paga = !!(pag && pag.pago === true);
+
+    const chk = h('input', {
+      type: 'checkbox', class: 'pago', id: 'pago-' + conta.id, 'data-foco': 'pago-' + conta.id,
+      'aria-label': 'Marcar ' + conta.nome + ' como paga', disabled: !S.pagsProntos,
+      onchange: (e) => salvarPag(conta.id, { pago: e.target.checked, pagoEm: e.target.checked ? isoHoje() : null }),
+    });
+    chk.checked = paga;
+
+    const campo = h('input', {
+      type: 'text', class: 'valor', id: 'valor-' + conta.id, 'data-foco': 'valor-' + conta.id,
+      inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00',
+      'aria-label': 'Valor de ' + conta.nome + ' neste mês', disabled: !S.pagsProntos,
+    });
+    campo.value = efetivo != null ? fmtNum(efetivo) : '';
+    const confirmar = () => {
+      const novo = parseValor(campo.value);
+      if (Number.isNaN(novo)) {
+        toast('Valor inválido. Use o formato 1.234,56.');
+        campo.value = efetivo != null ? fmtNum(efetivo) : '';
+      } else if (novo === null) {
+        // Campo apagado: o mês volta a usar o valor previsto da conta.
+        if (pag && num(pag.valor) != null) salvarPag(conta.id, { valor: null });
+        campo.value = conta.valor != null ? fmtNum(conta.valor) : '';
+      } else {
+        if (novo !== efetivo) salvarPag(conta.id, { valor: novo });
+        campo.value = fmtNum(novo);
+      }
+      setTimeout(render, 0);
+    };
+    campo.addEventListener('blur', confirmar);
+    campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') campo.blur(); });
+
+    const situ = sit.tipo === 'sem'
+      ? h('button', { type: 'button', class: 'pill sem', 'data-foco': 'sit-' + conta.id, onclick: () => abrirConta(conta) }, sit.texto)
+      : h('span', { class: 'pill ' + sit.tipo, text: sit.texto });
+
+    const acesso = conta.link
+      ? h('a', { class: 'btn-min', href: conta.link, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir conta ↗')
+      : h('button', { type: 'button', class: 'btn-min', onclick: () => abrirConta(conta, null, null, 'f-link') }, 'Adicionar link');
+
+    return h('div', { class: 'linha' + (paga ? ' paga' : '') },
+      chk,
+      h('div', { class: 'l-nome' },
+        h('span', { class: 'nome', text: conta.nome }),
+        comCaminho && rotuloCaminho(conta),
+        detalhePeriodo(conta) && h('span', { class: 'detalhe', text: detalhePeriodo(conta) })),
+      h('div', { class: 'l-sit' }, situ),
+      h('div', { class: 'l-valor' }, h('div', { class: 'valor-caixa' }, h('span', { text: 'R$' }), campo)),
+      h('div', { class: 'l-acoes' },
+        acesso,
+        botaoEditar('Editar ' + conta.nome, () => abrirConta(conta))));
+  }
+
+  function blocoCategoria(cat) {
+    const subsCat = S.subs.filter((s) => s.categoriaId === cat.id).sort(ordenar);
+    const subs = subsCat.filter((s) => ativa(s, S.mes));
+    const idsSubs = new Set(subsCat.map((s) => s.id));
+    const contasCat = S.contas.filter((c) => c.categoriaId === cat.id);
+    const todas = contasCat.filter(contaAtiva);
+    const diretas = todas.filter((c) => !idsSubs.has(c.subcategoriaId)).sort(ordenar);
+    // O que existe na categoria mas não vale para o mês exibido.
+    const fora = [
+      ...subsCat.filter((s) => !ativa(s, S.mes)).map((s) => ({ nome: s.nome + ' (subcategoria)', motivo: motivoFora(s), editar: () => abrirSub(s) })),
+      ...contasCat.filter((c) => !ativa(c, S.mes)).sort(ordenar).map((c) => {
+        const s = subsCat.find((x) => x.id === c.subcategoriaId);
+        return { nome: (s ? s.nome + ' › ' : '') + c.nome, motivo: motivoFora(c), editar: () => abrirConta(c) };
+      }),
+    ];
+
+    const sec = h('section', { class: 'cat' },
+      h('header', { class: 'cat-topo' },
+        h('div', null, h('h2', { text: cat.nome }), h('p', { class: 'meta', text: metaGrupo(todas) })),
+        h('div', { class: 'acoes' },
+          h('button', { type: 'button', class: 'btn-min', onclick: () => abrirConta(null, cat.id, '') }, '+ Conta'),
+          h('button', { type: 'button', class: 'btn-min', onclick: () => abrirSub(null, cat.id) }, '+ Subcategoria'),
+          botaoEditar('Editar categoria ' + cat.nome, () => abrirCategoria(cat)))));
+
+    sec.style.setProperty('--cat', HEX.get(chaveCor(cat)));
+    diretas.forEach((c) => sec.append(linha(c, false)));
+    if (!diretas.length && !subs.length) {
+      sec.append(h('p', { class: 'vazio', text: fora.length
+        ? 'Nenhuma conta desta categoria vale para este mês.'
+        : 'Categoria vazia. Adicione uma conta direto aqui ou crie subcategorias para separar as contas.' }));
+    }
+    for (const sub of subs) {
+      const contas = todas.filter((c) => c.subcategoriaId === sub.id).sort(ordenar);
+      sec.append(h('div', { class: 'sub-topo' },
+        h('div', { class: 'sub-titulo' }, h('h3', { text: sub.nome }), h('span', { class: 'meta', text: metaGrupo(contas) })),
+        h('div', { class: 'acoes' },
+          h('button', { type: 'button', class: 'btn-min', onclick: () => abrirConta(null, cat.id, sub.id) }, '+ Conta'),
+          botaoEditar('Editar subcategoria ' + sub.nome, () => abrirSub(sub)))));
+      contas.forEach((c) => sec.append(linha(c, false)));
+      if (!contas.length) sec.append(h('p', { class: 'vazio', text: 'Nenhuma conta nesta subcategoria neste mês.' }));
+    }
+    if (fora.length) {
+      sec.append(h('div', { class: 'fora' },
+        h('p', { class: 'fora-titulo', text: 'Fora deste mês' }),
+        fora.map((f) => h('div', { class: 'fora-item' },
+          h('strong', { text: f.nome }),
+          h('span', { text: f.motivo }),
+          botaoEditar('Editar ' + f.nome, f.editar)))));
+    }
+    return sec;
+  }
+
+  function blocoSimples(titulo, contas) {
+    const sec = h('section', { class: 'cat' },
+      h('header', { class: 'cat-topo' },
+        h('div', null, h('h2', { text: titulo }), h('p', { class: 'meta', text: metaGrupo(contas) }))));
+    contas.forEach((c) => sec.append(linha(c, true)));
+    return sec;
+  }
+
+  function estado(titulo, corpo, botao) {
+    return h('div', { class: 'estado' }, h('h2', { text: titulo }), h('p', { text: corpo }), botao);
+  }
+
+  function renderLista() {
+    const lista = $('lista');
+    if (S.fase === 'carregando') {
+      lista.replaceChildren(estado('Carregando suas contas…', 'As categorias, as contas e os pagamentos do mês aparecem aqui assim que os dados chegarem.'));
+      return;
+    }
+    if (S.fase === 'login') {
+      const bloco = estado('Entre para ver suas contas',
+        'As contas ficam guardadas na sua conta Google. Entrando com ela, os mesmos dados aparecem no computador e no celular.',
+        h('button', { type: 'button', class: 'btn', id: 'entrar', 'data-foco': 'entrar', onclick: entrar }, 'Entrar com Google'));
+      if (S.erroLogin) bloco.append(h('p', { class: 'erro-login', text: S.erroLogin }));
+      lista.replaceChildren(bloco);
+      return;
+    }
+    if (S.fase === 'erro') {
+      lista.replaceChildren(estado('Não foi possível acessar os dados', 'A leitura dos dados foi recusada ou interrompida. Use o botão Sair, no fim da página, e entre de novo com a sua conta Google.'));
+      return;
+    }
+    if (!S.cats.length && !S.contas.length) {
+      lista.replaceChildren(estado('Nenhuma categoria cadastrada',
+        'Comece criando uma categoria, como Imóveis ou Cartões de Crédito. Dentro dela você adiciona subcategorias e contas.',
+        h('div', { class: 'estado-botoes' },
+          h('button', { type: 'button', class: 'btn', onclick: () => abrirCategoria(null) }, 'Nova categoria'),
+          h('button', { type: 'button', class: 'btn-sec', onclick: () => $('arquivo-importar').click() }, 'Importar dados'))));
+      return;
+    }
+
+    const blocos = [];
+    const atual = abaAtual();
+    if (atual !== TODAS) {
+      blocos.push(blocoCategoria(S.cats.find((c) => c.id === atual)));
+    } else {
+      const porData = (a, b) => {
+        const va = vencimento(S.mes, a.dia), vb = vencimento(S.mes, b.dia);
+        if (!va || !vb) return (va ? 0 : 1) - (vb ? 0 : 1) || ordenar(a, b);
+        return (va - vb) || ordenar(a, b);
+      };
+      const paga = (c) => { const p = S.pags.get(c.id); return !!(p && p.pago === true); };
+      const doMes = S.contas.filter(contaAtiva);
+      const abertas = doMes.filter((c) => !paga(c)).sort(porData);
+      const pagas = doMes.filter(paga).sort(porData);
+      if (abertas.length) blocos.push(blocoSimples('Em aberto', abertas));
+      if (pagas.length) blocos.push(blocoSimples('Pagas', pagas));
+      if (!doMes.length) blocos.push(estado('Nenhuma conta neste mês', 'Abra a aba de uma categoria para adicionar contas ou rever as que estão fora do período.'));
+    }
+    lista.replaceChildren(...blocos);
+  }
+
+  // ---------- abas ----------
+  // Aba aberta: a lembrada, se ainda existir; senão a primeira categoria.
+  function abaAtual() {
+    if (S.aba === TODAS) return TODAS;
+    if (S.cats.some((c) => c.id === S.aba)) return S.aba;
+    const primeira = S.cats.slice().sort(ordenar)[0];
+    return primeira ? primeira.id : TODAS;
+  }
+  function selecionarAba(id) {
+    lembrarAba(id);
+    render();
+    const el = $('aba-' + id);
+    if (el) { el.focus(); el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+  }
+  function botaoAba(id, nome, hex, contas, atual) {
+    const t = totais(contas);
+    const abertas = t.n - t.pagas;
+    const mostrarNum = S.pagsProntos && abertas > 0;
+    const b = h('button', {
+      type: 'button', role: 'tab', class: 'aba', id: 'aba-' + id, 'data-aba': id, 'data-foco': 'aba-' + id,
+      'aria-selected': String(id === atual), 'aria-controls': 'lista', tabindex: id === atual ? '0' : '-1',
+      'aria-label': nome + (mostrarNum ? ', ' + abertas + ' em aberto' + (t.vencidas ? ', ' + t.vencidas + (t.vencidas === 1 ? ' vencida' : ' vencidas') : '') : ''),
+      onclick: () => selecionarAba(id),
+    },
+      h('span', { class: 'aba-ponto' }),
+      h('span', { text: nome }),
+      mostrarNum && h('span', { class: 'aba-num' + (t.vencidas ? ' alerta' : ''), title: abertas + ' em aberto', text: String(abertas) }));
+    b.style.setProperty('--cat', hex);
+    return b;
+  }
+  function renderAbas() {
+    const abas = $('abas'), painel = $('painel');
+    const mostrar = S.fase === 'ok' && (S.cats.length > 0 || S.contas.length > 0);
+    abas.hidden = !mostrar;
+    painel.classList.toggle('com-abas', mostrar);
+    if (!mostrar) {
+      abas.replaceChildren();
+      $('lista').removeAttribute('aria-labelledby');
+      return;
+    }
+    const atual = abaAtual();
+    const cats = S.cats.slice().sort(ordenar);
+    abas.replaceChildren(
+      ...cats.map((c) => botaoAba(c.id, c.nome, HEX.get(chaveCor(c)), S.contas.filter((x) => x.categoriaId === c.id && contaAtiva(x)), atual)),
+      botaoAba(TODAS, 'Todas', HEX.get('grafite'), S.contas.filter(contaAtiva), atual),
+      h('button', { type: 'button', class: 'btn-min aba-nova', id: 'nova-categoria', 'data-foco': 'nova-categoria', onclick: () => abrirCategoria(null) }, '+ Nova categoria'));
+    $('lista').setAttribute('aria-labelledby', 'aba-' + atual);
+  }
+  // Setas do teclado trocam de aba.
+  $('abas').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const lista = Array.from($('abas').querySelectorAll('[role="tab"]'));
+    const i = lista.findIndex((el) => el.getAttribute('aria-selected') === 'true');
+    if (i < 0) return;
+    e.preventDefault();
+    const proxima = lista[(i + (e.key === 'ArrowRight' ? 1 : -1) + lista.length) % lista.length];
+    selecionarAba(proxima.dataset.aba);
+  });
+
+  function renderResumo() {
+    const t = S.fase === 'ok' ? totais(S.contas.filter(contaAtiva)) : null;
+    const item = (rotulo, valor, sub, classe) => h('div', { class: 'resumo-item' + (classe ? ' ' + classe : '') },
+      h('p', { class: 'resumo-rotulo', text: rotulo }),
+      h('p', { class: 'resumo-valor', text: valor }),
+      h('p', { class: 'resumo-sub', text: sub }));
+    const contas = (n) => n + (n === 1 ? ' conta' : ' contas');
+    $('resumo').replaceChildren(
+      item('Previsto no mês', t ? brl.format(t.total) : '—', t ? contas(t.n) : ' '),
+      item('Pago', t ? brl.format(t.pago) : '—', t ? t.pagas + ' de ' + contas(t.n) : ' ', t && t.n && t.pagas === t.n ? 'feito' : ''),
+      item('Em aberto', t ? brl.format(t.aberto) : '—', t ? contas(t.n - t.pagas) : ' '),
+      item('Vencidas', t ? String(t.vencidas) : '—', t ? (t.vencidas ? brl.format(t.vencido) : 'Nada em atraso') : ' ', t && t.vencidas ? 'alerta' : ''));
+    $('progresso').style.width = t && t.n ? Math.round((t.pagas / t.n) * 100) + '%' : '0';
+  }
+
+  function render() {
+    const ativo = document.activeElement;
+    // Não redesenha enquanto um valor está sendo digitado, para não perder o que foi escrito.
+    if (ativo && ativo.classList && ativo.classList.contains('valor') && $('lista').contains(ativo)) {
+      S.renderPendente = true;
+      return;
+    }
+    S.renderPendente = false;
+    const foco = ativo && ativo.dataset ? ativo.dataset.foco : null;
+
+    const titulo = fmtMes.format(vencimento(S.mes, 1));
+    $('mes-titulo').textContent = titulo.charAt(0).toUpperCase() + titulo.slice(1);
+    $('mes-hoje').disabled = S.mes === mesDe(new Date());
+
+    const aviso = $('aviso');
+    if (S.lento && S.fase === 'carregando') {
+      aviso.textContent = 'Os dados ainda não chegaram. A página continua tentando; confira sua conexão.';
+      aviso.hidden = false;
+    } else if (S.lento && S.fase === 'ok') {
+      aviso.textContent = 'Sem confirmação do servidor por enquanto. O que aparece abaixo pode estar desatualizado.';
+      aviso.hidden = false;
+    } else if (S.fase === 'ok' && !S.pagsProntos) {
+      aviso.textContent = 'Carregando os pagamentos deste mês…';
+      aviso.hidden = false;
+    } else aviso.hidden = true;
+
+    $('rodape').hidden = !S.email;
+    $('usuario-email').textContent = S.email;
+    $('exportar').disabled = S.fase !== 'ok';
+    $('importar').disabled = S.fase !== 'ok';
+
+    renderResumo();
+    renderAbas();
+    renderLista();
+
+    if (foco) {
+      const alvo = Array.from(document.querySelectorAll('[data-foco]')).find((el) => el.dataset.foco === foco);
+      if (alvo) alvo.focus();
+    }
+  }
+
+  // ---------- diálogo ----------
+  const dlg = $('dlg');
+  let aoSalvar = null, aoExcluir = null, confirmando = false;
+  function abrir({ titulo, campos, salvar, excluir, avisoExcluir, foco, rotuloSalvar }) {
+    $('dlg-titulo').textContent = titulo;
+    $('dlg-salvar').textContent = rotuloSalvar || 'Salvar';
+    $('dlg-campos').replaceChildren(...campos);
+    $('dlg-erro').hidden = true;
+    $('dlg-aviso').hidden = true;
+    $('dlg-aviso').textContent = avisoExcluir || '';
+    $('dlg-excluir').hidden = !excluir;
+    $('dlg-excluir').textContent = 'Excluir';
+    aoSalvar = salvar; aoExcluir = excluir || null; confirmando = false;
+    dlg.showModal();
+    const primeiro = (foco && $(foco)) || dlg.querySelector('input, select');
+    if (primeiro) primeiro.focus();
+  }
+  $('dlg-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const erro = aoSalvar ? aoSalvar() : null;
+    if (erro) { $('dlg-erro').textContent = erro; $('dlg-erro').hidden = false; }
+    else dlg.close();
+  });
+  $('dlg-cancelar').addEventListener('click', () => dlg.close());
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+  $('dlg-excluir').addEventListener('click', () => {
+    if (!confirmando) {
+      confirmando = true;
+      $('dlg-aviso').hidden = false;
+      $('dlg-excluir').textContent = 'Confirmar exclusão';
+      return;
+    }
+    const fn = aoExcluir;
+    dlg.close();
+    if (fn) fn().catch(falha);
+  });
+
+  function entrada(id, tipo, valor, extras) {
+    const el = h('input', { id, type: tipo, ...(extras || {}) });
+    el.value = valor == null ? '' : valor;
+    return el;
+  }
+  function campo(rotulo, controle, ajuda, extra) {
+    return h('div', { class: 'campo' }, h('label', { for: controle.id, text: rotulo }), controle, ajuda && h('small', { text: ajuda }), extra);
+  }
+  // Campos "Primeiro mês" e "Último mês", usados em contas e em subcategorias.
+  function camposPeriodo(item, oQue) {
+    const extras = { inputmode: 'numeric', autocomplete: 'off', placeholder: 'mm/aaaa', maxlength: 7 };
+    const inicio = entrada('f-inicio', 'text', item && item.inicio ? fmtMesCurto(item.inicio) : '', extras);
+    const fim = entrada('f-fim', 'text', item && item.fim ? fmtMesCurto(item.fim) : '', extras);
+    const atalho = h('button', { type: 'button', class: 'btn-min atalho', onclick: () => { fim.value = fmtMesCurto(S.mes); fim.focus(); } },
+      'Usar ' + fmtMesCurto(S.mes));
+    return {
+      nos: dupla(
+        campo('Primeiro mês', inicio, 'Em branco: sem data de início.'),
+        campo('Último mês', fim, 'Depois dele, ' + oQue + ' some dos meses seguintes.', atalho)),
+      ler() {
+        const i = parseMes(inicio.value), f = parseMes(fim.value);
+        if (i === undefined || f === undefined) return 'Mês inválido. Use o formato mm/aaaa, como 03/2027.';
+        if (i && f && f < i) return 'O último mês não pode ser anterior ao primeiro mês.';
+        return { inicio: i, fim: f };
+      },
+    };
+  }
+  const dupla = (...c) => h('div', { class: 'dupla' }, c);
+  const proximaOrdem = (lista) => lista.reduce((m, x) => Math.max(m, x.ordem), 0) + 1;
+
+  function abrirCategoria(cat) {
+    const nome = entrada('f-nome', 'text', cat ? cat.nome : '', { maxlength: 60, autocomplete: 'off', placeholder: 'Ex.: Imóveis' });
+    const nContas = cat ? S.contas.filter((c) => c.categoriaId === cat.id).length : 0;
+    // Categoria nova já vem com a primeira cor que ainda não está em uso.
+    const usadas = new Set(S.cats.map(chaveCor));
+    const inicial = cat ? chaveCor(cat) : (PALETA.find((p) => !usadas.has(p[0])) || PALETA[0])[0];
+    const cores = h('fieldset', { class: 'cores' }, h('legend', { text: 'Cor da categoria' }),
+      PALETA.map(([chave, rotulo, hex]) => {
+        const r = h('input', { type: 'radio', name: 'f-cor', id: 'f-cor-' + chave, value: chave, 'aria-label': rotulo, title: rotulo });
+        r.style.setProperty('--cat', hex);
+        r.checked = chave === inicial;
+        return r;
+      }));
+    abrir({
+      titulo: cat ? 'Editar categoria' : 'Nova categoria',
+      campos: [campo('Nome da categoria', nome), cores],
+      salvar() {
+        const n = nome.value.trim();
+        if (!n) return 'Dê um nome para a categoria.';
+        const marcada = cores.querySelector('input:checked');
+        const id = gravar('categorias', cat && cat.id, { nome: n, ordem: cat ? cat.ordem : proximaOrdem(S.cats), cor: marcada ? marcada.value : inicial });
+        if (!cat) lembrarAba(id);   // a categoria recém-criada já abre na própria aba
+        return null;
+      },
+      excluir: cat ? () => excluirCategoria(cat.id) : null,
+      avisoExcluir: 'Excluir a categoria apaga também as subcategorias, ' + (nContas === 1 ? 'a 1 conta' : 'as ' + nContas + ' contas') + ' dentro dela e o histórico de pagamentos. Não dá para desfazer.',
+    });
+  }
+
+  function seletorCategorias(id, selecionada) {
+    const sel = h('select', { id }, S.cats.slice().sort(ordenar).map((c) => h('option', { value: c.id, text: c.nome })));
+    if (selecionada && S.cats.some((c) => c.id === selecionada)) sel.value = selecionada;
+    return sel;
+  }
+
+  function abrirSub(sub, catId) {
+    if (!S.cats.length) { toast('Crie uma categoria antes de adicionar subcategorias.'); return; }
+    const nome = entrada('f-nome', 'text', sub ? sub.nome : '', { maxlength: 60, autocomplete: 'off', placeholder: 'Ex.: Aclimação' });
+    const selCat = seletorCategorias('f-categoria', sub ? sub.categoriaId : catId);
+    const nContas = sub ? S.contas.filter((c) => c.subcategoriaId === sub.id).length : 0;
+    const periodo = camposPeriodo(sub, 'a subcategoria inteira');
+    abrir({
+      titulo: sub ? 'Editar subcategoria' : 'Nova subcategoria',
+      campos: [campo('Nome da subcategoria', nome), campo('Categoria', selCat), periodo.nos],
+      salvar() {
+        const n = nome.value.trim();
+        if (!n) return 'Dê um nome para a subcategoria.';
+        const p = periodo.ler();
+        if (typeof p === 'string') return p;
+        const mudouCat = sub && sub.categoriaId !== selCat.value;
+        gravar('subcategorias', sub && sub.id, {
+          nome: n, categoriaId: selCat.value, inicio: p.inicio, fim: p.fim,
+          ordem: sub && !mudouCat ? sub.ordem : proximaOrdem(S.subs),
+        });
+        // Se a subcategoria mudou de categoria, as contas dela vão junto.
+        if (mudouCat) {
+          for (const c of S.contas.filter((c) => c.subcategoriaId === sub.id)) {
+            gravar('contas', c.id, { nome: c.nome, categoriaId: selCat.value, subcategoriaId: sub.id, dia: c.dia, valor: c.valor, link: c.link, inicio: c.inicio, fim: c.fim, ordem: c.ordem });
+          }
+        }
+        return null;
+      },
+      excluir: sub ? () => excluirSub(sub.id) : null,
+      avisoExcluir: 'Excluir a subcategoria apaga também ' + (nContas === 1 ? 'a 1 conta' : 'as ' + nContas + ' contas') + ' dentro dela e o histórico de pagamentos. Não dá para desfazer.',
+    });
+  }
+
+  function abrirConta(conta, catId, subId, foco) {
+    if (!S.cats.length) { toast('Crie uma categoria antes de adicionar contas.'); return; }
+    const nome = entrada('f-nome', 'text', conta ? conta.nome : '', { maxlength: 80, autocomplete: 'off', placeholder: 'Ex.: Condomínio' });
+    const selCat = seletorCategorias('f-categoria', conta ? conta.categoriaId : catId);
+    const selSub = h('select', { id: 'f-sub' });
+    const encherSubs = (selecionada) => {
+      const subs = S.subs.filter((s) => s.categoriaId === selCat.value).sort(ordenar);
+      selSub.replaceChildren(
+        h('option', { value: '', text: 'Nenhuma (direto na categoria)' }),
+        ...subs.map((s) => h('option', { value: s.id, text: s.nome })));
+      selSub.value = selecionada && subs.some((s) => s.id === selecionada) ? selecionada : '';
+    };
+    encherSubs(conta ? conta.subcategoriaId : subId);
+    selCat.addEventListener('change', () => encherSubs(''));
+    const dia = entrada('f-dia', 'text', conta && conta.dia ? conta.dia : '', { inputmode: 'numeric', maxlength: 2, autocomplete: 'off', placeholder: '1 a 31' });
+    const valor = entrada('f-valor', 'text', conta && conta.valor != null ? fmtNum(conta.valor) : '', { inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00' });
+    const link = entrada('f-link', 'text', conta ? conta.link : '', { inputmode: 'url', autocomplete: 'off', placeholder: 'Site do boleto ou da fatura' });
+    const periodo = camposPeriodo(conta, 'a conta');
+
+    abrir({
+      titulo: conta ? 'Editar conta' : 'Nova conta',
+      foco,
+      campos: [
+        campo('Nome da conta', nome),
+        dupla(campo('Categoria', selCat), campo('Subcategoria', selSub)),
+        dupla(
+          campo('Dia do vencimento', dia, 'Repete todo mês neste dia.'),
+          campo('Valor previsto (R$)', valor, 'Usado nos meses sem valor digitado.')),
+        campo('Link de acesso', link, 'Abre em outra aba pelo botão Abrir conta.'),
+        periodo.nos,
+      ],
+      salvar() {
+        const n = nome.value.trim();
+        if (!n) return 'Dê um nome para a conta.';
+        const d = dia.value.trim();
+        if (d && !(/^\d{1,2}$/.test(d) && +d >= 1 && +d <= 31)) return 'O dia do vencimento deve ser um número de 1 a 31.';
+        const v = parseValor(valor.value);
+        if (Number.isNaN(v)) return 'Valor inválido. Use o formato 1.234,56.';
+        const l = normLink(link.value);
+        if (l === null) return 'Link inválido. Cole o endereço completo do site, como https://www.exemplo.com.br.';
+        const p = periodo.ler();
+        if (typeof p === 'string') return p;
+        const mesmoLugar = conta && conta.categoriaId === selCat.value && conta.subcategoriaId === selSub.value;
+        gravar('contas', conta && conta.id, {
+          nome: n, categoriaId: selCat.value, subcategoriaId: selSub.value,
+          dia: d ? +d : null, valor: v, link: l, inicio: p.inicio, fim: p.fim,
+          ordem: mesmoLugar ? conta.ordem : proximaOrdem(S.contas),
+        });
+        return null;
+      },
+      excluir: conta ? () => excluirConta(conta.id) : null,
+      avisoExcluir: 'Excluir a conta apaga também o histórico de pagamentos dela em todos os meses. Não dá para desfazer.',
+    });
+  }
+
+  // ---------- dados ----------
+  function chegou(chave, snap) {
+    S.pronto[chave] = true;
+    if (!snap.metadata || !snap.metadata.fromCache) S.confirmado[chave] = true;
+    const chaves = ['cats', 'subs', 'contas', 'pags'];
+    if (S.fase === 'carregando' && chaves.every((k) => S.pronto[k])) S.fase = 'ok';
+    if (chaves.every((k) => S.confirmado[k])) { clearTimeout(timerCarga); S.lento = false; }
+    render();
+  }
+  function erroDados() {
+    clearTimeout(timerCarga);
+    S.lento = false;
+    S.fase = 'erro';
+    render();
+  }
+  function assinar(colecao, chave) {
+    db.collection(colecao).onSnapshot((snap) => {
+      S[chave] = snap.docs.map((d) => leitura[chave](d.id, d.data() || {}));
+      chegou(chave, snap);
+    }, erroDados);
+  }
+  function assinarMes() {
+    if (pararMes) pararMes();
+    S.pags = new Map();
+    S.pagsProntos = false;
+    const mes = S.mes;
+    pararMes = db.collection('pagamentos').where('mes', '==', mes).onSnapshot((snap) => {
+      if (mes !== S.mes) return;
+      const mapa = new Map();
+      for (const d of snap.docs) {
+        const x = d.data();
+        if (x && typeof x.contaId === 'string') mapa.set(x.contaId, x);
+      }
+      S.pags = mapa;
+      S.pagsProntos = true;
+      chegou('pags', snap);
+    }, erroDados);
+  }
+  function irParaMes(mes) {
+    if (mes === S.mes) return;
+    S.mes = mes;
+    if (db && S.fase !== 'erro') assinarMes();
+    render();
+  }
+
+  $('mes-ant').addEventListener('click', () => irParaMes(mudaMes(S.mes, -1)));
+  $('mes-prox').addEventListener('click', () => irParaMes(mudaMes(S.mes, 1)));
+  $('mes-hoje').addEventListener('click', () => irParaMes(mesDe(new Date())));
+
+  // ---------- exportar e importar ----------
+  function exportar() {
+    const d = db && db.tudo();
+    if (!d) return;
+    const conteudo = { formato: 'contas-a-pagar', versao: 1, exportadoEm: new Date().toISOString() };
+    for (const col of COLECOES) conteudo[col] = d[col] && typeof d[col] === 'object' ? d[col] : {};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(conteudo, null, 2)], { type: 'application/json' }));
+    const a = h('a', { href: url, download: 'contas-a-pagar-' + isoHoje() + '.json' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  // Aceita só o formato exportado: quatro mapas de itens simples (texto, número, sim/não ou vazio).
+  const ID_OK = /^[A-Za-z0-9_-]{1,100}$/;
+  function lerImportacao(textoArquivo) {
+    const bruto = JSON.parse(textoArquivo);
+    const limpo = {};
+    const quantos = {};
+    for (const col of COLECOES) {
+      limpo[col] = {};
+      const mapa = bruto && bruto[col];
+      if (mapa && typeof mapa === 'object' && !Array.isArray(mapa)) {
+        for (const [id, v] of Object.entries(mapa)) {
+          if (!ID_OK.test(id) || !v || typeof v !== 'object' || Array.isArray(v)) continue;
+          const item = {};
+          for (const [k, x] of Object.entries(v)) {
+            if (ID_OK.test(k) && (x === null || ['string', 'number', 'boolean'].includes(typeof x))) item[k] = x;
+          }
+          limpo[col][id] = item;
+        }
+      }
+      quantos[col] = Object.keys(limpo[col]).length;
+    }
+    return { limpo, quantos };
+  }
+  async function importar(arquivo) {
+    let lido;
+    try { lido = lerImportacao(await arquivo.text()); }
+    catch (e) { toast('Não consegui ler o arquivo. Use um arquivo .json exportado por esta página.'); return; }
+    const q = lido.quantos;
+    if (!(q.categorias + q.subcategorias + q.contas + q.pagamentos)) { toast('O arquivo não tem dados de contas para importar.'); return; }
+    abrir({
+      titulo: 'Importar dados',
+      rotuloSalvar: 'Importar',
+      campos: [
+        h('p', { class: 'dlg-texto', text: 'O arquivo tem ' + q.categorias + ' categorias, ' + q.subcategorias + ' subcategorias, ' + q.contas + ' contas e ' + q.pagamentos + ' registros de pagamento.' }),
+        h('p', { class: 'dlg-texto', text: 'Eles serão somados ao que já existe aqui. Um item que já exista com o mesmo identificador é substituído pelo do arquivo.' }),
+      ],
+      salvar() {
+        db.mesclar(lido.limpo);
+        toast('Dados importados.');
+        return null;
+      },
+    });
+  }
+  $('exportar').addEventListener('click', exportar);
+  $('importar').addEventListener('click', () => $('arquivo-importar').click());
+  $('arquivo-importar').addEventListener('change', (e) => {
+    const arquivo = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (arquivo && db) importar(arquivo);
+  });
+
+  // ---------- login e conexão com os dados ----------
+  const provedor = new GoogleAuthProvider();
+  function entrar() {
+    S.erroLogin = '';
+    render();
+    signInWithPopup(auth, provedor).catch((e) => {
+      const codigo = e && e.code;
+      if (codigo === 'auth/popup-blocked' || codigo === 'auth/operation-not-supported-in-this-environment') {
+        signInWithRedirect(auth, provedor);   // celulares que bloqueiam a janela entram por redirecionamento
+      } else if (codigo !== 'auth/popup-closed-by-user' && codigo !== 'auth/cancelled-popup-request') {
+        S.erroLogin = 'Não foi possível entrar' + (codigo ? ' (' + codigo + ')' : '') + '. Tente novamente.';
+        render();
+      }
+    });
+  }
+  $('sair').addEventListener('click', () => signOut(auth));
+
+  function desconectar() {
+    clearTimeout(timerCarga);
+    if (pararMes) { pararMes(); pararMes = null; }
+    if (db) { db.encerrar(); db = null; }
+    S.cats = []; S.subs = []; S.contas = [];
+    S.pags = new Map(); S.pagsProntos = false;
+    S.pronto = {}; S.confirmado = {}; S.lento = false;
+  }
+  function conectar(usuario) {
+    desconectar();
+    S.fase = 'carregando';
+    S.email = usuario.email || 'Conta Google';
+    S.erroLogin = '';
+    timerCarga = setTimeout(() => { S.lento = true; render(); }, 10000);
+    db = criarBanco(doc(fs, 'usuarios', usuario.uid), falha);
+    assinar('categorias', 'cats');
+    assinar('subcategorias', 'subs');
+    assinar('contas', 'contas');
+    assinarMes();
+    render();
+  }
+  onAuthStateChanged(auth, (usuario) => {
+    if (dlg.open) dlg.close();
+    if (usuario) { conectar(usuario); return; }
+    desconectar();
+    S.fase = 'login';
+    S.email = '';
+    render();
+  });
+  render();
+})();
+</script>
+</body>
+</html>
