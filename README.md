@@ -35,6 +35,12 @@ acesso de cada conta. Contas e subcategorias podem ter primeiro e último mês
   um não apaga os campos do outro. Dentro de `contasPagar` há quatro mapas:
   `categorias`, `subcategorias`, `contas` e `pagamentos` (um registro por
   conta e por mês, com a chave `<id da conta>_<aaaa-mm>`).
+- **Valor e vencimento:** cada conta guarda `valor` e `dia` com as marcas
+  `repeteValor` e `repeteDia`. Quando a marca está ligada, o dado do cadastro
+  vale para todos os meses. O registro do mês em `pagamentos` pode trazer
+  `valor` e `dia` próprios, que têm prioridade naquele mês. Ao marcar uma
+  conta como paga, o valor e o dia do mês ficam gravados no registro, para
+  que mudanças futuras no cadastro não alterem meses já pagos.
 - **Cópia de segurança:** os botões "Exportar dados" e "Importar dados", no
   rodapé da página, salvam e leem um arquivo `.json` com esses quatro mapas.
 

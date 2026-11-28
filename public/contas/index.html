@@ -180,6 +180,8 @@ body.movendo .alca { cursor: grabbing; }
 .pill.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); }
 .pill.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 .pill.danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 13%, transparent); }
+button.pill { font-family: inherit; cursor: pointer; }
+button.pill:hover { border-color: currentColor; }
 button.pill.sem { background: transparent; border: 1px dashed var(--line); color: var(--acao); cursor: pointer; }
 button.pill.sem:hover { border-color: var(--acao); }
 .valor-caixa { display: flex; align-items: center; gap: 0.25rem; border: 1px solid var(--line); border-radius: 7px; padding: 0 0.5rem; background: var(--card); }
@@ -211,6 +213,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .campo label { font-size: 0.75rem; font-weight: 600; color: var(--muted); }
 .campo input, .campo select { border: 1px solid var(--line); border-radius: 7px; background: var(--paper); padding: 0.5rem 0.6rem; width: 100%; min-width: 0; }
 .campo small { font-size: 0.72rem; color: var(--muted); }
+.campo label.caixa { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; font-weight: 500; color: var(--ink); cursor: pointer; }
+.campo .caixa input { width: 1rem; height: 1rem; margin: 0; padding: 0; accent-color: var(--acao); }
+.campo input:disabled { opacity: 0.55; }
 .dupla { display: flex; flex-wrap: wrap; gap: 0.875rem; }
 .cores { display: flex; flex-wrap: wrap; gap: 0.6rem; border: 0; padding: 0; margin: 0; min-width: 0; }
 .cores legend { font-size: 0.75rem; font-weight: 600; color: var(--muted); padding: 0; margin-bottom: 0.45rem; }
@@ -275,7 +280,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
     <div class="abas" id="abas" role="tablist" aria-label="Categorias" hidden></div>
     <div id="lista" role="tabpanel"></div>
   </main>
-  <p class="nota">O valor digitado na linha vale só para o mês exibido. O dia do vencimento, o valor previsto e o link ficam no cadastro da conta, que abre pelo ícone de lápis. Lá também se define o último mês de uma conta que tem fim, como um empréstimo.</p>
+  <p class="nota">No lápis de cada conta você escolhe se o valor e o dia do vencimento se repetem todo mês ou se mudam a cada mês. O valor digitado na linha e o vencimento trocado ao clicar na data valem só para o mês exibido. No lápis também ficam o link e o último mês de uma conta que tem fim, como um empréstimo.</p>
   <footer class="rodape" id="rodape" hidden>
     <span class="rodape-email" id="usuario-email"></span>
     <button class="btn-min" id="exportar" type="button">Exportar dados</button>
@@ -547,6 +552,8 @@ function criarBanco(ref, aoFalhar) {
         dia: dia >= 1 && dia <= 31 ? dia : null,
         valor: num(x.valor), link: linkSeguro(x.link), ordem: num(x.ordem) || 0,
         inicio: mesValido(x.inicio), fim: mesValido(x.fim),
+        // Se o valor e o dia valem para todos os meses. Contas antigas, sem essa marca, repetem.
+        repeteValor: x.repeteValor !== false, repeteDia: x.repeteDia !== false,
       };
     },
   };
@@ -579,6 +586,7 @@ function criarBanco(ref, aoFalhar) {
       pago: atual.pago === true,
       pagoEm: typeof atual.pagoEm === 'string' ? atual.pagoEm : null,
       valor: num(atual.valor),
+      dia: diaValido(atual.dia),
       ...mudanca,
     };
     S.pags.set(contaId, corpo);
@@ -601,9 +609,15 @@ function criarBanco(ref, aoFalhar) {
   }
 
   // ---------- regras de exibição ----------
-  const valorDoMes = (conta, pag) => (pag && num(pag.valor) != null ? pag.valor : conta.valor);
+  // Valor e dia de uma conta no mês exibido: primeiro o que foi registrado para o mês;
+  // se não houver, o valor ou o dia do cadastro, mas só quando a conta está marcada para repetir.
+  const diaValido = (v) => (Number.isInteger(v) && v >= 1 && v <= 31 ? v : null);
+  const valorPadrao = (conta) => (conta.repeteValor ? conta.valor : null);
+  const diaPadrao = (conta) => (conta.repeteDia ? conta.dia : null);
+  const valorDoMes = (conta, pag) => (pag && num(pag.valor) != null ? pag.valor : valorPadrao(conta));
+  const diaDoMes = (conta, pag) => (pag && diaValido(pag.dia) != null ? pag.dia : diaPadrao(conta));
   function situacao(conta, pag) {
-    const v = vencimento(S.mes, conta.dia);
+    const v = vencimento(S.mes, diaDoMes(conta, pag));
     if (pag && pag.pago === true) {
       const quando = dataIso(pag.pagoEm);
       return { tipo: 'ok', texto: quando ? 'Paga em ' + ddmm(quando) : 'Paga', v };
@@ -677,12 +691,23 @@ function criarBanco(ref, aoFalhar) {
     const pag = S.pags.get(conta.id);
     const sit = situacao(conta, pag);
     const efetivo = valorDoMes(conta, pag);
+    const diaMes = diaDoMes(conta, pag);
+    const padrao = valorPadrao(conta);
     const paga = !!(pag && pag.pago === true);
 
     const chk = h('input', {
       type: 'checkbox', class: 'pago', id: 'pago-' + conta.id, 'data-foco': 'pago-' + conta.id,
       'aria-label': 'Marcar ' + conta.nome + ' como paga', disabled: !S.pagsProntos,
-      onchange: (e) => salvarPag(conta.id, { pago: e.target.checked, pagoEm: e.target.checked ? isoHoje() : null }),
+      onchange: (e) => {
+        const mudanca = { pago: e.target.checked, pagoEm: e.target.checked ? isoHoje() : null };
+        // Ao pagar, o valor e o dia daquele mês ficam registrados. Assim, mudar o cadastro
+        // depois não altera os meses já pagos.
+        if (e.target.checked) {
+          if (efetivo != null) mudanca.valor = efetivo;
+          if (diaMes != null) mudanca.dia = diaMes;
+        }
+        salvarPag(conta.id, mudanca);
+      },
     });
     chk.checked = paga;
 
@@ -698,9 +723,9 @@ function criarBanco(ref, aoFalhar) {
         toast('Valor inválido. Use o formato 1.234,56.');
         campo.value = efetivo != null ? fmtNum(efetivo) : '';
       } else if (novo === null) {
-        // Campo apagado: o mês volta a usar o valor previsto da conta.
+        // Campo apagado: o mês volta ao valor que se repete, se a conta tiver um; senão fica em branco.
         if (pag && num(pag.valor) != null) salvarPag(conta.id, { valor: null });
-        campo.value = conta.valor != null ? fmtNum(conta.valor) : '';
+        campo.value = padrao != null ? fmtNum(padrao) : '';
       } else {
         if (novo !== efetivo) salvarPag(conta.id, { valor: novo });
         campo.value = fmtNum(novo);
@@ -710,9 +735,14 @@ function criarBanco(ref, aoFalhar) {
     campo.addEventListener('blur', confirmar);
     campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') campo.blur(); });
 
-    const situ = sit.tipo === 'sem'
-      ? h('button', { type: 'button', class: 'pill sem', 'data-foco': 'sit-' + conta.id, onclick: () => abrirConta(conta) }, sit.texto)
-      : h('span', { class: 'pill ' + sit.tipo, text: sit.texto });
+    // A data é um botão: abre o vencimento deste mês. Quando a conta repete o dia mas ainda não
+    // tem dia nenhum, o caminho é o cadastro, para o dia valer em todos os meses.
+    const semDiaFixo = sit.tipo === 'sem' && conta.repeteDia;
+    const situ = h('button', {
+      type: 'button', class: 'pill ' + sit.tipo, 'data-foco': 'sit-' + conta.id,
+      title: semDiaFixo ? 'Definir o dia do vencimento' : 'Mudar o vencimento deste mês',
+      onclick: () => (semDiaFixo ? abrirConta(conta, null, null, 'f-dia') : abrirVencimentoMes(conta)),
+    }, sit.texto);
 
     const acesso = conta.link
       ? h('a', { class: 'btn-min', href: conta.link, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir conta ↗')
@@ -911,7 +941,7 @@ function criarBanco(ref, aoFalhar) {
       blocos.push(blocoCategoria(S.cats.find((c) => c.id === atual)));
     } else {
       const porData = (a, b) => {
-        const va = vencimento(S.mes, a.dia), vb = vencimento(S.mes, b.dia);
+        const va = vencimento(S.mes, diaDoMes(a, S.pags.get(a.id))), vb = vencimento(S.mes, diaDoMes(b, S.pags.get(b.id)));
         if (!va || !vb) return (va ? 0 : 1) - (vb ? 0 : 1) || ordenar(a, b);
         return (va - vb) || ordenar(a, b);
       };
@@ -1091,6 +1121,53 @@ function criarBanco(ref, aoFalhar) {
   function campo(rotulo, controle, ajuda, extra) {
     return h('div', { class: 'campo' }, h('label', { for: controle.id, text: rotulo }), controle, ajuda && h('small', { text: ajuda }), extra);
   }
+  // Campo do cadastro com a caixa "Repete todo mês". Desmarcada, o campo fica vazio e travado,
+  // porque o dado passa a ser informado mês a mês.
+  function campoRepetido(rotulo, controle, idCaixa, marcado, ajudaSim, ajudaNao) {
+    const caixa = h('input', { type: 'checkbox', id: idCaixa });
+    caixa.checked = marcado;
+    const ajuda = h('small');
+    let guardado = controle.value;
+    const atualizar = () => {
+      if (caixa.checked) { controle.value = guardado; controle.disabled = false; }
+      else { guardado = controle.value; controle.value = ''; controle.disabled = true; }
+      ajuda.textContent = caixa.checked ? ajudaSim : ajudaNao;
+    };
+    caixa.addEventListener('change', atualizar);
+    if (!marcado) controle.value = '';
+    controle.disabled = !marcado;
+    ajuda.textContent = marcado ? ajudaSim : ajudaNao;
+    return {
+      no: h('div', { class: 'campo' },
+        h('label', { for: controle.id, text: rotulo }), controle,
+        h('label', { class: 'caixa', for: idCaixa }, caixa, 'Repete todo mês'),
+        ajuda),
+      repete: () => caixa.checked,
+    };
+  }
+  // Vencimento de uma conta só no mês exibido.
+  function abrirVencimentoMes(conta) {
+    const pag = S.pags.get(conta.id);
+    const padrao = diaPadrao(conta);
+    const atual = diaDoMes(conta, pag);
+    const nomeMes = fmtMes.format(vencimento(S.mes, 1));
+    const dia = entrada('f-dia-mes', 'text', atual || '', { inputmode: 'numeric', maxlength: 2, autocomplete: 'off', placeholder: '1 a 31' });
+    const ajuda = padrao
+      ? 'Vale só para este mês. Nos outros meses continua no dia ' + padrao + '. Deixe em branco para voltar a ele.'
+      : 'Vale só para este mês. Deixe em branco para ficar sem data.';
+    abrir({
+      titulo: 'Vencimento de ' + conta.nome,
+      campos: [campo('Dia do vencimento em ' + nomeMes, dia, ajuda)],
+      salvar() {
+        const d = dia.value.trim();
+        if (d && !(/^\d{1,2}$/.test(d) && +d >= 1 && +d <= 31)) return 'O dia do vencimento deve ser um número de 1 a 31.';
+        const novo = d ? +d : null;
+        // Igual ao dia que se repete: não precisa guardar nada para o mês.
+        salvarPag(conta.id, { dia: novo === padrao ? null : novo });
+        return null;
+      },
+    });
+  }
   // Campos "Primeiro mês" e "Último mês", usados em contas e em subcategorias.
   function camposPeriodo(item, oQue) {
     const extras = { inputmode: 'numeric', autocomplete: 'off', placeholder: 'mm/aaaa', maxlength: 7 };
@@ -1170,7 +1247,7 @@ function criarBanco(ref, aoFalhar) {
         // Se a subcategoria mudou de categoria, as contas dela vão junto.
         if (mudouCat) {
           for (const c of S.contas.filter((c) => c.subcategoriaId === sub.id)) {
-            gravar('contas', c.id, { nome: c.nome, categoriaId: selCat.value, subcategoriaId: sub.id, dia: c.dia, valor: c.valor, link: c.link, inicio: c.inicio, fim: c.fim, ordem: c.ordem });
+            gravar('contas', c.id, { nome: c.nome, categoriaId: selCat.value, subcategoriaId: sub.id, dia: c.dia, valor: c.valor, repeteDia: c.repeteDia, repeteValor: c.repeteValor, link: c.link, inicio: c.inicio, fim: c.fim, ordem: c.ordem });
           }
         }
         return null;
@@ -1196,6 +1273,12 @@ function criarBanco(ref, aoFalhar) {
     selCat.addEventListener('change', () => encherSubs(''));
     const dia = entrada('f-dia', 'text', conta && conta.dia ? conta.dia : '', { inputmode: 'numeric', maxlength: 2, autocomplete: 'off', placeholder: '1 a 31' });
     const valor = entrada('f-valor', 'text', conta && conta.valor != null ? fmtNum(conta.valor) : '', { inputmode: 'decimal', autocomplete: 'off', placeholder: '0,00' });
+    const repDia = campoRepetido('Dia do vencimento', dia, 'f-rep-dia', conta ? conta.repeteDia : true,
+      'O mesmo dia em todos os meses. Para trocar em um mês só, clique na data da conta.',
+      'Você define o dia em cada mês, clicando na data da conta.');
+    const repValor = campoRepetido('Valor (R$)', valor, 'f-rep-valor', conta ? conta.repeteValor : true,
+      'O mesmo valor em todos os meses. Para trocar em um mês só, digite na linha da conta.',
+      'Você digita o valor de cada mês na linha da conta.');
     const link = entrada('f-link', 'text', conta ? conta.link : '', { inputmode: 'url', autocomplete: 'off', placeholder: 'Site do boleto ou da fatura' });
     const periodo = camposPeriodo(conta, 'a conta');
 
@@ -1205,18 +1288,16 @@ function criarBanco(ref, aoFalhar) {
       campos: [
         campo('Nome da conta', nome),
         dupla(campo('Categoria', selCat), campo('Subcategoria', selSub)),
-        dupla(
-          campo('Dia do vencimento', dia, 'Repete todo mês neste dia.'),
-          campo('Valor previsto (R$)', valor, 'Usado nos meses sem valor digitado.')),
+        dupla(repDia.no, repValor.no),
         campo('Link de acesso', link, 'Abre em outra aba pelo botão Abrir conta.'),
         periodo.nos,
       ],
       salvar() {
         const n = nome.value.trim();
         if (!n) return 'Dê um nome para a conta.';
-        const d = dia.value.trim();
+        const d = repDia.repete() ? dia.value.trim() : '';
         if (d && !(/^\d{1,2}$/.test(d) && +d >= 1 && +d <= 31)) return 'O dia do vencimento deve ser um número de 1 a 31.';
-        const v = parseValor(valor.value);
+        const v = repValor.repete() ? parseValor(valor.value) : null;
         if (Number.isNaN(v)) return 'Valor inválido. Use o formato 1.234,56.';
         const l = normLink(link.value);
         if (l === null) return 'Link inválido. Cole o endereço completo do site, como https://www.exemplo.com.br.';
@@ -1225,7 +1306,7 @@ function criarBanco(ref, aoFalhar) {
         const mesmoLugar = conta && conta.categoriaId === selCat.value && conta.subcategoriaId === selSub.value;
         gravar('contas', conta && conta.id, {
           nome: n, categoriaId: selCat.value, subcategoriaId: selSub.value,
-          dia: d ? +d : null, valor: v, link: l, inicio: p.inicio, fim: p.fim,
+          dia: d ? +d : null, valor: v, repeteDia: repDia.repete(), repeteValor: repValor.repete(), link: l, inicio: p.inicio, fim: p.fim,
           ordem: mesmoLugar ? conta.ordem : proximaOrdem(S.contas),
         });
         return null;
