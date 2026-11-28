@@ -138,6 +138,17 @@ button:disabled { opacity: 0.5; cursor: default; }
 .meta { font-size: 0.8125rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .acoes { display: flex; flex-wrap: wrap; gap: 0.125rem; margin-left: -0.45rem; }
 .sub-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.5rem 1rem; background: color-mix(in srgb, var(--cat) 5%, var(--card)); border-top: 1px solid color-mix(in srgb, var(--cat) 20%, var(--line)); }
+.sub-esq { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+/* Alça de arrastar: muda a ordem das subcategorias. */
+.alca {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.6rem; height: 1.6rem; margin-left: -0.4rem; padding: 0; border: 0; border-radius: 6px;
+  background: transparent; color: var(--muted); cursor: grab; touch-action: none;
+}
+.alca:hover { background: color-mix(in srgb, var(--cat) 18%, transparent); color: var(--cat-forte); }
+.sub.arrastando { position: relative; z-index: 2; background: var(--card); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2); outline: 2px solid color-mix(in srgb, var(--cat) 55%, transparent); }
+body.movendo { user-select: none; -webkit-user-select: none; cursor: grabbing; }
+body.movendo .alca { cursor: grabbing; }
 .sub-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; min-width: 0; }
 .sub-topo h3 { font-size: 0.875rem; font-weight: 700; overflow-wrap: anywhere; }
 .vazio { padding: 0.75rem 1rem; font-size: 0.8125rem; color: var(--muted); border-top: 1px solid var(--line-soft); }
@@ -494,6 +505,10 @@ function criarBanco(ref, aoFalhar) {
     return b;
   }
 
+  // Alça de arrastar (seis pontinhos) usada para mudar a ordem das subcategorias.
+  const moldeAlca = document.createElement('template');
+  moldeAlca.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true"><circle cx="5" cy="3" r="1.4"/><circle cx="11" cy="3" r="1.4"/><circle cx="5" cy="8" r="1.4"/><circle cx="11" cy="8" r="1.4"/><circle cx="5" cy="13" r="1.4"/><circle cx="11" cy="13" r="1.4"/></svg>';
+
   // ---------- estado ----------
   const S = {
     fase: 'carregando',            // carregando | login | ok | erro
@@ -505,6 +520,7 @@ function criarBanco(ref, aoFalhar) {
     aba: null,                     // id da categoria aberta, ou TODAS
     pronto: {}, confirmado: {},
     renderPendente: false,
+    arrastando: false,
   };
   const TODAS = 'todas';
   // A última aba aberta fica lembrada neste navegador.
@@ -715,6 +731,84 @@ function criarBanco(ref, aoFalhar) {
         botaoEditar('Editar ' + conta.nome, () => abrirConta(conta))));
   }
 
+  // Grava a nova ordem das subcategorias de uma categoria. "idsVisiveis" é a ordem nova das que
+  // aparecem no mês exibido; as que estão fora do mês continuam na posição em que estavam.
+  function salvarOrdemSubs(subsCat, idsVisiveis) {
+    const fila = idsVisiveis.slice();
+    const nova = subsCat.map((s) => (idsVisiveis.includes(s.id) ? fila.shift() : s.id));
+    nova.forEach((id, i) => {
+      const s = subsCat.find((x) => x.id === id);
+      if (s && s.ordem !== i + 1) {
+        gravar('subcategorias', s.id, { nome: s.nome, categoriaId: s.categoriaId, inicio: s.inicio, fim: s.fim, ordem: i + 1 });
+      }
+    });
+  }
+  // Botão que move o bloco de uma subcategoria: arrastando (mouse ou dedo) ou pelas setas do teclado.
+  function alcaMover(sub, bloco, subsCat) {
+    const alca = h('button', {
+      type: 'button', class: 'alca', 'data-foco': 'mover-' + sub.id, title: 'Arraste para mudar a ordem',
+      'aria-label': 'Mover a subcategoria ' + sub.nome + '. Arraste, ou use as setas para cima e para baixo.',
+    });
+    alca.append(moldeAlca.content.cloneNode(true));
+    const blocos = () => Array.from(bloco.parentElement.querySelectorAll(':scope > .sub'));
+    const ordemNaTela = () => blocos().map((el) => el.dataset.sub);
+    let ordemInicial = null;
+
+    const mover = (e) => {
+      const outros = blocos().filter((el) => el !== bloco);
+      // Posição nova: depois de todos os blocos cujo meio já ficou acima do ponteiro.
+      let i = 0;
+      for (const el of outros) {
+        const r = el.getBoundingClientRect();
+        if (e.clientY > r.top + r.height / 2) i++;
+      }
+      // Quem se mexe são os vizinhos, nunca o bloco arrastado: tirá-lo da página no meio do
+      // gesto pode interromper o arraste em telas de toque.
+      for (const el of outros.slice(0, i)) {
+        if (bloco.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) bloco.before(el);
+      }
+      for (const el of outros.slice(i).reverse()) {
+        if (bloco.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING) bloco.after(el);
+      }
+      if (e.clientY < 70) window.scrollBy(0, -14);
+      else if (e.clientY > window.innerHeight - 70) window.scrollBy(0, 14);
+    };
+    const soltar = () => {
+      window.removeEventListener('pointermove', mover);
+      window.removeEventListener('pointerup', soltar);
+      window.removeEventListener('pointercancel', soltar);
+      S.arrastando = false;
+      bloco.classList.remove('arrastando');
+      document.body.classList.remove('movendo');
+      const final = ordemNaTela();
+      if (final.join('/') !== ordemInicial) salvarOrdemSubs(subsCat, final);
+      render();
+    };
+    alca.addEventListener('pointerdown', (e) => {
+      if (S.arrastando || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      e.preventDefault();
+      alca.focus();
+      S.arrastando = true;
+      ordemInicial = ordemNaTela().join('/');
+      bloco.classList.add('arrastando');
+      document.body.classList.add('movendo');
+      window.addEventListener('pointermove', mover);
+      window.addEventListener('pointerup', soltar);
+      window.addEventListener('pointercancel', soltar);
+    });
+    alca.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      const ids = ordemNaTela();
+      const i = ids.indexOf(sub.id);
+      const j = i + (e.key === 'ArrowUp' ? -1 : 1);
+      if (j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      salvarOrdemSubs(subsCat, ids);
+    });
+    return alca;
+  }
+
   function blocoCategoria(cat) {
     const subsCat = S.subs.filter((s) => s.categoriaId === cat.id).sort(ordenar);
     const subs = subsCat.filter((s) => ativa(s, S.mes));
@@ -746,15 +840,20 @@ function criarBanco(ref, aoFalhar) {
         ? 'Nenhuma conta desta categoria vale para este mês.'
         : 'Categoria vazia. Adicione uma conta direto aqui ou crie subcategorias para separar as contas.' }));
     }
+    // Cada subcategoria é um bloco próprio (faixa de título + contas), para poder ser arrastado inteiro.
     for (const sub of subs) {
       const contas = todas.filter((c) => c.subcategoriaId === sub.id).sort(ordenar);
-      sec.append(h('div', { class: 'sub-topo' },
-        h('div', { class: 'sub-titulo' }, h('h3', { text: sub.nome }), h('span', { class: 'meta', text: metaGrupo(contas) })),
+      const bloco = h('div', { class: 'sub', 'data-sub': sub.id });
+      bloco.append(h('div', { class: 'sub-topo' },
+        h('div', { class: 'sub-esq' },
+          subs.length > 1 && alcaMover(sub, bloco, subsCat),
+          h('div', { class: 'sub-titulo' }, h('h3', { text: sub.nome }), h('span', { class: 'meta', text: metaGrupo(contas) }))),
         h('div', { class: 'acoes' },
           h('button', { type: 'button', class: 'btn-min', onclick: () => abrirConta(null, cat.id, sub.id) }, '+ Conta'),
           botaoEditar('Editar subcategoria ' + sub.nome, () => abrirSub(sub)))));
-      contas.forEach((c) => sec.append(linha(c, false)));
-      if (!contas.length) sec.append(h('p', { class: 'vazio', text: 'Nenhuma conta nesta subcategoria neste mês.' }));
+      contas.forEach((c) => bloco.append(linha(c, false)));
+      if (!contas.length) bloco.append(h('p', { class: 'vazio', text: 'Nenhuma conta nesta subcategoria neste mês.' }));
+      sec.append(bloco);
     }
     if (fora.length) {
       sec.append(h('div', { class: 'fora' },
@@ -905,6 +1004,11 @@ function criarBanco(ref, aoFalhar) {
     const ativo = document.activeElement;
     // Não redesenha enquanto um valor está sendo digitado, para não perder o que foi escrito.
     if (ativo && ativo.classList && ativo.classList.contains('valor') && $('lista').contains(ativo)) {
+      S.renderPendente = true;
+      return;
+    }
+    // Nem no meio de um arraste, para o bloco não sumir da mão.
+    if (S.arrastando) {
       S.renderPendente = true;
       return;
     }
