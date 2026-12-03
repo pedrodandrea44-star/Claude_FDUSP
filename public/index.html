@@ -376,6 +376,59 @@
   /* ---------- Navegação entre seções ---------- */
   .nav { margin-top: 20px; width: max-content; }
   .nav button { font-size: 13.5px; padding: 6px 16px; }
+  @media (max-width: 640px) {
+    /* com 5 abas, a navegação desliza de lado no celular sem exibir scrollbar */
+    .nav { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .nav::-webkit-scrollbar { display: none; }
+    .nav button { white-space: nowrap; font-size: 12.5px; padding: 6px 11px; }
+  }
+
+  /* ---------- Presença ---------- */
+  .pres-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 22px 0 14px; }
+  .pres-top p { margin: 0; color: var(--muted); font-size: 13px; }
+  .pres-msg { margin: -8px 0 16px; font-size: 13.5px; font-weight: 600; }
+  .pres-hoje {
+    background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--acao);
+    border-radius: 12px; padding: 12px 16px 10px; margin-bottom: 18px; box-shadow: var(--shadow);
+  }
+  .pres-hoje h3 { margin: 0 0 4px; font-size: 14px; }
+  .pres-hoje-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--line-soft); }
+  .pres-hoje-linha:first-of-type { border-top: 0; }
+  .pres-hoje-linha .ph-info { flex: 1; min-width: 150px; font-size: 13.5px; }
+  .pres-btn {
+    border: 1.5px solid var(--line); background: transparent; color: var(--muted);
+    font: inherit; font-size: 12.5px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  }
+  .pres-btn:hover { border-color: var(--muted); color: var(--ink); }
+  .pres-btn.on-p { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .pres-btn.on-s { background: var(--muted); border-color: var(--muted); color: var(--card); }
+  .pres-discs { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .pres-disc {
+    background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow);
+  }
+  .pres-disc .pd-cod { font-size: 10px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+  .pres-disc .pd-nome { font-weight: 700; font-size: 14px; line-height: 1.3; }
+  .pres-disc .pd-meta {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+    margin: 8px 0 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+  .pres-disc .pd-meta:last-child { margin-bottom: 0; margin-top: 8px; }
+  .pres-disc .pd-pct { font-size: 20px; font-weight: 700; }
+  details.pres-hist { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 8px; overflow: hidden; }
+  details.pres-hist summary {
+    cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 13.5px;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  }
+  details.pres-hist summary .ph-res { font-weight: 600; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .pres-row {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    background: none; border: none; border-top: 1px solid var(--line-soft);
+    font: inherit; font-size: 12.5px; padding: 7px 14px; cursor: pointer; color: var(--ink);
+  }
+  .pres-row:hover { background: var(--line-soft); }
+  .pres-row .pr-data { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 150px; }
+  .pres-row.futura { opacity: 0.55; }
 
   /* ---------- Horário de aulas ---------- */
   .horario-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 22px 0 16px; }
@@ -663,6 +716,7 @@
   <div class="tabs nav" id="navSec">
     <button data-sec="leituras" class="on">Leituras</button>
     <button data-sec="horario">Horário de aulas</button>
+    <button data-sec="presenca">Presença</button>
     <button data-sec="agenda">Agenda</button>
     <button data-sec="salas">Salas</button>
   </div>
@@ -697,6 +751,14 @@
       <button class="btn-add" id="btnNovaAula">+ Nova aula</button>
     </div>
     <div class="grade" id="grade"></div>
+  </div>
+
+  <div id="secPresenca" hidden>
+    <div class="pres-top">
+      <p id="presencaPeriodo"></p>
+      <button class="btn-secundario" id="btnPeriodo">Período do semestre</button>
+    </div>
+    <div id="presencaConteudo"></div>
   </div>
 
   <div id="secAgenda" hidden>
@@ -908,6 +970,25 @@
   </form>
 </dialog>
 
+<dialog id="dlgPeriodo">
+  <h2>Período do semestre</h2>
+  <form class="campos" method="dialog" id="formPeriodo">
+    <div class="linha2">
+      <label class="campo">Começa em *
+        <input name="inicio" type="date" required />
+      </label>
+      <label class="campo">Termina em *
+        <input name="fim" type="date" required />
+      </label>
+    </div>
+    <p style="margin:0; font-size:11.5px; color:var(--muted)">A contagem de presenças e faltas considera apenas as aulas do seu horário dentro deste período. Mudar as datas não apaga o que você já marcou.</p>
+    <div class="dialog-acoes">
+      <button type="button" class="cancelar" id="btnCancelarPeriodo">Cancelar</button>
+      <button type="submit" class="btn-add">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="dlgConfirma">
   <h2 style="margin-bottom:8px">Excluir?</h2>
   <p id="confirmaMsg" style="margin:0 0 18px; color:var(--muted); font-size:13.5px"></p>
@@ -962,6 +1043,9 @@ const db = initializeFirestore(appFirebase, {
   let colunasOcultas = []; // colunas do horário que o usuário excluiu do quadro
   let ordemColunas = [];   // ordem escolhida pelo usuário para as colunas do quadro
   let coresDisc = {};      // cor escolhida pelo usuário por disciplina (chave → hex; '' = automática)
+  let presencas = {};      // presença por aula+data (aulaId_data → 'p' presente | 's' sem aula | '' auto)
+  let presencaCfg = {};    // período do semestre: { inicio: 'AAAA-MM-DD', fim: 'AAAA-MM-DD' }
+  const presAbertas = new Set(); // históricos de presença expandidos (estado só da tela)
   const abertas = new Set(); // cards do quadro expandidos pelo clique (estado só da tela)
 
   let filtroStatus = 'todas';
@@ -1072,7 +1156,7 @@ const db = initializeFirestore(appFirebase, {
       setDoc(refUsuario, {
         leituras: itens, aulas: aulas, agenda: agenda,
         colunasExtra: colunasExtra, colunasOcultas: colunasOcultas, ordemColunas: ordemColunas,
-        coresDisc: coresDisc,
+        coresDisc: coresDisc, presencas: presencas, presencaCfg: presencaCfg,
         atualizadoEm: serverTimestamp(),
       }, { merge: true })
         .catch(() => toast('Falha ao salvar na nuvem. Verifique sua conexão.'));
@@ -1701,6 +1785,225 @@ const db = initializeFirestore(appFirebase, {
   $('#buscaSala').addEventListener('input', renderSalas);
   renderSalas();
 
+  // ---------- presença (frequência nas disciplinas) ----------
+  // Cada aula do horário vira uma ocorrência por semana dentro do período do
+  // semestre. Aula passada sem marcação conta como FALTA; 'p' marca presença e
+  // 's' marca "sem aula" (feriado/cancelada), que sai da conta. A régua é a da
+  // USP: até 25% de faltas (frequência mínima de 75%).
+
+  function estadoPresenca(chave) {
+    const v = presencas && presencas[chave];
+    return v === 'p' || v === 's' ? v : '';
+  }
+
+  function ocorrenciasPeriodo() {
+    const { inicio, fim } = presencaCfg;
+    if (!inicio || !fim || !aulas.length) return [];
+    const [ai, mi, di] = inicio.split('-').map(Number);
+    const [af, mf, df] = fim.split('-').map(Number);
+    const d = new Date(ai, mi - 1, di);
+    const dFim = new Date(af, mf - 1, df);
+    const porDia = {};
+    aulas.forEach((a) => { (porDia[Number(a.dia)] = porDia[Number(a.dia)] || []).push(a); });
+    const hojeKey = chaveData(new Date());
+    const lista = [];
+    for (let g = 0; d <= dFim && g < 400; g++, d.setDate(d.getDate() + 1)) {
+      const key = chaveData(d);
+      (porDia[d.getDay()] || []).forEach((a) => {
+        const k = a.id + '_' + key;
+        const marcado = estadoPresenca(k);
+        const quando = key < hojeKey ? 'passada' : key === hojeKey ? 'hoje' : 'futura';
+        lista.push({ aula: a, data: key, k, quando, est: marcado || (quando === 'passada' ? 'f' : '') });
+      });
+    }
+    lista.sort((x, y) => x.data.localeCompare(y.data) || String(x.aula.inicio).localeCompare(String(y.aula.inicio)));
+    return lista;
+  }
+
+  const fmtDiaPres = (key) => {
+    const [a, m, d] = key.split('-').map(Number);
+    return new Date(a, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+  };
+  const fmtDataBr = (key) => key.split('-').reverse().join('/');
+
+  function chipPresenca(o) {
+    if (o.est === 'p') return '<span class="chip feito"><span class="dot d-done"></span>Presente</span>';
+    if (o.est === 's') return '<span class="chip prazo-ok">Sem aula</span>';
+    if (o.est === 'f') return '<span class="chip prazo-passou">Falta</span>';
+    if (o.quando === 'hoje') return '<span class="chip prazo-perto">Hoje — marcar</span>';
+    return '<span class="chip prazo-ok">futura</span>';
+  }
+
+  function renderPresenca() {
+    const alvo = $('#presencaConteudo'); if (!alvo) return;
+    const temCfg = presencaCfg.inicio && presencaCfg.fim;
+    $('#presencaPeriodo').textContent = temCfg
+      ? `Período: ${fmtDataBr(presencaCfg.inicio)} a ${fmtDataBr(presencaCfg.fim)} · toque numa aula do histórico para alternar Falta → Presente → Sem aula`
+      : 'Defina o período do semestre para começar a contagem.';
+    if (!aulas.length) {
+      alvo.innerHTML = `<div class="vazio">
+        <p class="destaque">Cadastre seu horário primeiro.</p>
+        <p>A presença é contada a partir das aulas da aba <b>Horário de aulas</b>.</p>
+      </div>`;
+      return;
+    }
+    if (!temCfg) {
+      alvo.innerHTML = `<div class="vazio">
+        <p class="destaque">Quando começa e termina o seu semestre?</p>
+        <p style="margin-bottom:14px">Com o período definido, cada aula do seu horário entra na contagem de presenças e faltas.</p>
+        <button class="btn-add" id="btnDefinirPeriodo">Definir período</button>
+      </div>`;
+      return;
+    }
+
+    const ocs = ocorrenciasPeriodo();
+    const cores = coresGlobais();
+    const corDe = (a) => cores[chaveCorDisc(a.codigo, a.nome)] || COR_NEUTRA;
+
+    // resumo geral
+    const realizadas = ocs.filter((o) => o.est === 'p' || o.est === 'f');
+    const pres = realizadas.filter((o) => o.est === 'p').length;
+    const faltas = realizadas.length - pres;
+    const pct = realizadas.length ? Math.round((pres / realizadas.length) * 100) : 100;
+    let seq = 0;
+    for (let i = realizadas.length - 1; i >= 0; i--) { if (realizadas[i].est === 'p') seq++; else break; }
+
+    let msg = '';
+    if (!realizadas.length) msg = 'O período ainda nem começou — bora inaugurar a sequência! 🚀';
+    else if (pct === 100) msg = 'Frequência perfeita até agora — nenhuma falta! 🏆';
+    else if (seq >= 8) msg = `Em chamas: ${seq} presenças seguidas! 🔥`;
+    else if (pct >= 90) msg = 'Presença de monitor(a): acima de 90%! ⭐';
+    else if (pct >= 75) msg = 'Acima dos 75% — mas sem bobear. 👀';
+    else msg = 'Frequência geral abaixo de 75% — hora de aparecer nas Arcadas! 🚨';
+    const corMsg = pct >= 90 ? 'var(--ok)' : pct >= 75 ? 'var(--warn)' : 'var(--danger)';
+
+    let html = `<section class="stats" aria-label="Resumo de presença">
+      <div class="stat ${pct >= 75 ? 'c-ok' : 'c-danger'}"><b>${pct}%</b><span>presença no período</span></div>
+      <div class="stat c-roxo"><b>🔥 ${seq}</b><span>sequência atual</span></div>
+      <div class="stat ${faltas ? 'c-danger' : 'c-neutro'}"><b>${faltas}</b><span>faltas até agora</span></div>
+      <div class="stat c-info"><b>${pres}</b><span>presenças registradas</span></div>
+    </section>
+    <p class="pres-msg" style="color:${corMsg}">${msg}</p>`;
+
+    // aulas de hoje: marcação rápida
+    const deHoje = ocs.filter((o) => o.quando === 'hoje');
+    if (deHoje.length) {
+      html += `<div class="pres-hoje"><h3>Hoje · ${new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>` +
+        deHoje.map((o) => {
+          const [cor] = corDe(o.aula);
+          const hora = o.aula.fim ? `${o.aula.inicio}–${o.aula.fim}` : o.aula.inicio;
+          return `<div class="pres-hoje-linha">
+            <span class="ph-info">${o.aula.codigo ? `<b style="color:${cor}">${esc(o.aula.codigo)}</b> · ` : ''}${esc(o.aula.nome)} · ${esc(hora)}</span>
+            <button type="button" class="pres-btn ${o.est === 'p' ? 'on-p' : ''}" data-pk="${o.k}" data-set="p">✓ Presente</button>
+            <button type="button" class="pres-btn ${o.est === 's' ? 'on-s' : ''}" data-pk="${o.k}" data-set="s">Sem aula</button>
+          </div>`;
+        }).join('') + '</div>';
+    }
+
+    // cartões por disciplina: % e saldo de faltas (régua de 25%)
+    const porDisc = {};
+    ocs.forEach((o) => {
+      const nome = (o.aula.nome || '').trim() || '—';
+      (porDisc[nome] = porDisc[nome] || []).push(o);
+    });
+    const nomes = Object.keys(porDisc).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+    html += '<div class="pres-discs">' + nomes.map((nome) => {
+      const doCurso = porDisc[nome];
+      const [cor] = corDe(doCurso[0].aula);
+      const cod = doCurso[0].aula.codigo || '';
+      const previstas = doCurso.filter((o) => o.est !== 's').length;
+      const limite = Math.floor(previstas * 0.25);
+      const pd = doCurso.filter((o) => o.est === 'p').length;
+      const fd = doCurso.filter((o) => o.est === 'f').length;
+      const reali = pd + fd;
+      const pctD = reali ? Math.round((pd / reali) * 100) : 100;
+      const rest = limite - fd;
+      const corPct = pctD >= 90 ? 'var(--ok)' : pctD >= 75 ? 'var(--warn)' : 'var(--danger)';
+      let chipRest;
+      if (rest < 0) chipRest = '<span class="chip prazo-passou">Limite estourado!</span>';
+      else if (rest === 0) chipRest = '<span class="chip prazo-passou">Nenhuma sobrando</span>';
+      else if (rest <= 2) chipRest = `<span class="chip prazo-perto">Só ${rest} de folga</span>`;
+      else chipRest = `<span class="chip feito">${rest} de folga</span>`;
+      return `<div class="pres-disc" style="border-top-color:${cor}">
+        ${cod ? `<div class="pd-cod" style="color:${cor}">${esc(cod)}</div>` : ''}
+        <div class="pd-nome">${esc(nome)}</div>
+        <div class="pd-meta"><span class="pd-pct" style="color:${corPct}">${pctD}%</span><span>${pd} de ${reali} aula${reali === 1 ? '' : 's'}</span></div>
+        <div class="barra"><div class="barra-fill ${pctD >= 75 ? 'b-done' : ''}" style="width:${pctD}%"></div></div>
+        <div class="pd-meta"><span>${fd} falta${fd === 1 ? '' : 's'} de ${limite} permitidas</span>${chipRest}</div>
+      </div>`;
+    }).join('') + '</div>';
+
+    // histórico por disciplina (mais recentes primeiro)
+    html += nomes.map((nome) => {
+      const doCurso = porDisc[nome].slice().reverse();
+      const [cor] = corDe(doCurso[0].aula);
+      const pd = doCurso.filter((o) => o.est === 'p').length;
+      const fd = doCurso.filter((o) => o.est === 'f').length;
+      return `<details class="pres-hist" data-disc="${esc(nome)}"${presAbertas.has(nome) ? ' open' : ''}>
+        <summary><span style="color:${cor}">${esc(nome)}</span><span class="ph-res">${pd} presença${pd === 1 ? '' : 's'} · ${fd} falta${fd === 1 ? '' : 's'}</span></summary>
+        ${doCurso.map((o) => {
+          const hora = o.aula.fim ? `${o.aula.inicio}–${o.aula.fim}` : o.aula.inicio;
+          return `<button type="button" class="pres-row ${o.quando === 'futura' ? 'futura' : ''}" data-pk="${o.k}" data-q="${o.quando}">
+            <span class="pr-data">${esc(fmtDiaPres(o.data))} · ${esc(hora)}</span>${chipPresenca(o)}
+          </button>`;
+        }).join('')}
+      </details>`;
+    }).join('');
+
+    html += '<p class="cal-legenda">Aula passada sem marcação conta como falta. "Sem aula" (feriado, aula cancelada) não entra na conta. O limite de faltas é 25% das aulas do período — a frequência mínima da USP é 75%.</p>';
+    alvo.innerHTML = html;
+  }
+
+  $('#presencaConteudo').addEventListener('click', (e) => {
+    if (e.target.closest('#btnDefinirPeriodo')) { abrirPeriodo(); return; }
+    const b = e.target.closest('[data-pk]'); if (!b) return;
+    const k = b.dataset.pk;
+    const atual = estadoPresenca(k);
+    let novo;
+    if (b.dataset.set) {
+      novo = atual === b.dataset.set ? '' : b.dataset.set; // botões de hoje: liga/desliga
+    } else if (b.dataset.q === 'futura') {
+      novo = atual === 's' ? '' : 's'; // aula futura: só dá para marcar "sem aula"
+    } else {
+      novo = atual === '' ? 'p' : atual === 'p' ? 's' : ''; // ciclo: falta → presente → sem aula
+    }
+    presencas[k] = novo;
+    salvar(); renderPresenca();
+    if (novo === 'p') {
+      const realizadas = ocorrenciasPeriodo().filter((o) => o.est === 'p' || o.est === 'f');
+      let seq = 0;
+      for (let i = realizadas.length - 1; i >= 0; i--) { if (realizadas[i].est === 'p') seq++; else break; }
+      toast(seq >= 3 ? `Presença registrada! Sequência: 🔥 ${seq}` : 'Presença registrada!');
+    }
+  });
+
+  // guarda quais históricos estão abertos para sobreviverem ao re-render
+  $('#presencaConteudo').addEventListener('toggle', (e) => {
+    const d = e.target.closest('details[data-disc]'); if (!d) return;
+    if (d.open) presAbertas.add(d.dataset.disc); else presAbertas.delete(d.dataset.disc);
+  }, true);
+
+  function abrirPeriodo() {
+    const formPeriodo = $('#formPeriodo');
+    formPeriodo.inicio.value = presencaCfg.inicio || '';
+    formPeriodo.fim.value = presencaCfg.fim || '';
+    $('#dlgPeriodo').showModal();
+  }
+  $('#btnPeriodo').addEventListener('click', abrirPeriodo);
+  $('#btnCancelarPeriodo').addEventListener('click', () => $('#dlgPeriodo').close());
+  $('#formPeriodo').addEventListener('submit', (e) => {
+    const fd = new FormData($('#formPeriodo'));
+    const inicio = fd.get('inicio'), fim = fd.get('fim');
+    if (!inicio || !fim) return;
+    if (fim < inicio) { e.preventDefault(); toast('A data final deve vir depois da inicial.'); return; }
+    if ((new Date(fim) - new Date(inicio)) / 86400000 > 370) {
+      e.preventDefault(); toast('Período muito longo — use no máximo um ano.'); return;
+    }
+    presencaCfg = { inicio, fim };
+    salvar(); renderPresenca();
+  });
+
   // Reajusta as fontes do quadro quando a janela muda de tamanho
   let redimTimer = null;
   window.addEventListener('resize', () => {
@@ -1714,10 +2017,12 @@ const db = initializeFirestore(appFirebase, {
     document.querySelectorAll('#navSec button').forEach((x) => x.classList.toggle('on', x === b));
     $('#secLeituras').hidden = b.dataset.sec !== 'leituras';
     $('#secHorario').hidden = b.dataset.sec !== 'horario';
+    $('#secPresenca').hidden = b.dataset.sec !== 'presenca';
     $('#secAgenda').hidden = b.dataset.sec !== 'agenda';
     $('#secSalas').hidden = b.dataset.sec !== 'salas';
     // com a seção visível, o ajuste de fonte dos cartões consegue medir o texto
     if (b.dataset.sec === 'horario') renderHorario();
+    if (b.dataset.sec === 'presenca') renderPresenca();
     if (b.dataset.sec === 'agenda') renderAgenda();
   });
 
@@ -2168,7 +2473,7 @@ const db = initializeFirestore(appFirebase, {
 
   // ---------- backup ----------
   $('#btnExportar').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify({ leituras: itens, aulas, agenda, coresDisc }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ leituras: itens, aulas, agenda, coresDisc, presencas, presencaCfg }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'leituras-fdusp.json';
@@ -2189,8 +2494,10 @@ const db = initializeFirestore(appFirebase, {
           if (Array.isArray(dados.aulas)) aulas = dados.aulas;
           if (Array.isArray(dados.agenda)) agenda = dados.agenda;
           if (dados.coresDisc && typeof dados.coresDisc === 'object' && !Array.isArray(dados.coresDisc)) coresDisc = dados.coresDisc;
+          if (dados.presencas && typeof dados.presencas === 'object' && !Array.isArray(dados.presencas)) presencas = dados.presencas;
+          if (dados.presencaCfg && typeof dados.presencaCfg === 'object' && !Array.isArray(dados.presencaCfg)) presencaCfg = dados.presencaCfg;
         } else { throw new Error(); }
-        enviarNuvem(); render(); renderHorario(); renderAgenda();
+        enviarNuvem(); render(); renderHorario(); renderAgenda(); renderPresenca();
       } catch (err) {
         toast('Arquivo inválido. Selecione um backup exportado por este app.');
       }
@@ -2245,7 +2552,9 @@ const db = initializeFirestore(appFirebase, {
       colunasOcultas = Array.isArray(dados.colunasOcultas) ? dados.colunasOcultas : [];
       ordemColunas = Array.isArray(dados.ordemColunas) ? dados.ordemColunas : [];
       coresDisc = dados.coresDisc && typeof dados.coresDisc === 'object' && !Array.isArray(dados.coresDisc) ? dados.coresDisc : {};
-      render(); renderHorario(); renderAgenda();
+      presencas = dados.presencas && typeof dados.presencas === 'object' && !Array.isArray(dados.presencas) ? dados.presencas : {};
+      presencaCfg = dados.presencaCfg && typeof dados.presencaCfg === 'object' && !Array.isArray(dados.presencaCfg) ? dados.presencaCfg : {};
+      render(); renderHorario(); renderAgenda(); renderPresenca();
       if (!snap.exists()) {
         setDoc(refUsuario, { leituras: [], aulas: [], criadoEm: serverTimestamp() }, { merge: true });
       }
