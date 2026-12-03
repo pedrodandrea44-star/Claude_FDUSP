@@ -681,6 +681,11 @@
   <div id="carregandoMsg">Carregando…</div>
 </div>
 <script>
+  // Aplica o tema escolhido antes da primeira pintura, para não "piscar"
+  try {
+    var temaSalvo = localStorage.getItem('tema-fdusp');
+    if (temaSalvo === 'light' || temaSalvo === 'dark') document.documentElement.dataset.theme = temaSalvo;
+  } catch (e) { /* sem localStorage, segue o tema do sistema */ }
   // Se o app não iniciar em 8s (rede instável, bloqueio), avisa em vez de tela em branco
   setTimeout(function () {
     if (!window.__appPronto) {
@@ -709,6 +714,7 @@
     </div>
     <div class="usuario" id="usuario" hidden>
       <span id="usuarioEmail"></span>
+      <button id="btnTema" title="Alternar o tema: automático (segue o sistema), claro ou escuro">🌓 Auto</button>
       <button id="btnSair">Sair</button>
     </div>
   </header>
@@ -2505,6 +2511,32 @@ const db = initializeFirestore(appFirebase, {
     };
     r.readAsText(f);
   });
+
+  // ---------- tema claro/escuro ----------
+  // O CSS já define os dois temas via :root[data-theme]; sem o atributo,
+  // vale o prefers-color-scheme do sistema. O botão cicla: auto → claro → escuro.
+  const metaTema = document.querySelector('meta[name="theme-color"]');
+  let tema = '';
+  try { tema = localStorage.getItem('tema-fdusp') || ''; } catch (e) {}
+  if (tema !== 'light' && tema !== 'dark') tema = '';
+
+  function aplicarTema() {
+    if (tema) document.documentElement.dataset.theme = tema;
+    else delete document.documentElement.dataset.theme;
+    const escuro = tema === 'dark' || (!tema && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    if (metaTema) metaTema.content = escuro ? '#171A21' : '#FBFAF7';
+    $('#btnTema').textContent = tema === 'light' ? '☀️ Claro' : tema === 'dark' ? '🌙 Escuro' : '🌓 Auto';
+  }
+  aplicarTema();
+
+  $('#btnTema').addEventListener('click', () => {
+    tema = tema === '' ? 'light' : tema === 'light' ? 'dark' : '';
+    try { localStorage.setItem('tema-fdusp', tema); } catch (e) {}
+    aplicarTema();
+    toast(tema === 'light' ? 'Tema claro' : tema === 'dark' ? 'Tema escuro' : 'Tema automático — segue o sistema');
+  });
+  // no modo automático, acompanha mudanças do sistema em tempo real
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);
 
   // ---------- login e sincronização ----------
   const provider = new GoogleAuthProvider();
